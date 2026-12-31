@@ -196,6 +196,7 @@ struct ContentView: View {
                 tabellone
                 cronologia
                 premi
+                regole
             }
             .padding()
         }
@@ -348,6 +349,63 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(red: 1.0, green: 0.97, blue: 0.91))
+        .cornerRadius(14)
+    }
+
+    private func passoRegola(_ numero: Int, _ titolo: String, _ testo: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(numero)")
+                .font(.headline)
+                .foregroundColor(.white)
+                .frame(width: 30, height: 30)
+                .background(Color(red: 0.66, green: 0.20, blue: 0.15))
+                .clipShape(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titolo)
+                    .font(.headline)
+                Text(testo)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            Spacer()
+        }
+    }
+
+    private var regole: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("REGOLE · COME SI GIOCA")
+                .font(.headline)
+            Text("Da 4 a 10 giocatori. Servono pochi minuti per imparare, il resto è fortuna e allegria.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+
+            passoRegola(1, "Nella scatola",
+                        "10 cartelle da 25 figure, 5 contenitori, le fiche per coprire le carte e un mazzo di carte napoletane. Ci sono cartelle per un massimo di 10 giocatori.")
+            passoRegola(2, "Il montepremi",
+                        "La somma ricavata dalla vendita delle cartelle si divide in parti uguali nei 5 contenitori: Centro, Poker, Angolo, Rombo e Sinco. Sono i premi in palio.")
+            passoRegola(3, "Il conduttore",
+                        "Uno dei giocatori fa il conduttore: prende il mazzo, lo mescola e scopre le carte una alla volta, chiamandole ad alta voce. Con questa app gli basta premere ESTRAI CARTA.")
+            passoRegola(4, "Si coprono le figure",
+                        "Chi ha sulla propria cartella la figura chiamata la copre con una fiche. Il conduttore continua a chiamare le carte.")
+            passoRegola(5, "Si vince",
+                        "Chi per primo completa la combinazione in palio vince il premio nel contenitore corrispondente. Le 5 combinazioni sono quelle qui sopra: toccane una per vedere le caselle sulla mini cartella.")
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Con il Sinco il gioco termina, anche se qualche contenitore è ancora pieno.")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                Text("Per ricominciare, un nuovo giocatore fa il conduttore, ritira di nuovo le puntate e le divide in parti uguali nei 5 contenitori. Se vuoi chiudere la partita, completa tutte e cinque le vincite e svuota tutti i contenitori.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.red.opacity(0.08))
+            .cornerRadius(10)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
