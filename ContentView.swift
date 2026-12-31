@@ -1,7 +1,9 @@
 import AVFoundation
+import Combine
 import SwiftUI
+import UIKit
 
-enum Seme: String, CaseIterable, Identifiable, Hashable {
+enum Seme: String, CaseIterable, Identifiable, Hashable, Codable {
     case denari = "Denari"
     case coppe = "Coppe"
     case spade = "Spade"
@@ -28,7 +30,7 @@ enum Seme: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-struct Carta: Identifiable, Hashable {
+struct Carta: Identifiable, Hashable, Codable {
     let valore: Int
     let seme: Seme
 
@@ -72,7 +74,18 @@ struct Carta: Identifiable, Hashable {
 struct Combinazione: Identifiable {
     let nome: String
     let descrizione: String
+    let caselle: [Int]
     var id: String { nome }
+}
+
+struct StatoSalvato: Codable {
+    var mazzoScelto: String
+    var mazzo: [Carta]
+    var estratte: [Carta]
+    var voceAttiva: Bool
+    var premiAssegnati: [String]
+    var intervallo: Double
+    var combinazioneSelezionata: String
 }
 
 final class Voce: ObservableObject {
@@ -95,13 +108,22 @@ struct ContentView: View {
     @State private var voceAttiva = true
     @State private var premiAssegnati: Set<String> = []
     @State private var mostraConferma = false
+    @State private var automatico = false
+    @State private var intervallo: Double = 6
+    @State private var contoAllaRovescia = 6
+    @State private var combinazioneSelezionata = "Centro"
+    @State private var messaggioVerifica = ""
+    @State private var scalaCarta: CGFloat = 1
+    @State private var caricato = false
+
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     private let combinazioni = [
-        Combinazione(nome: "Centro", descrizione: "La carta in mezzo alla cartella"),
-        Combinazione(nome: "Poker", descrizione: "Le prime 4 carte della prima riga, stesso valore"),
-        Combinazione(nome: "Angolo", descrizione: "Le 4 carte ai vertici della cartella"),
-        Combinazione(nome: "Rombo", descrizione: "Le 4 carte intorno al centro"),
-        Combinazione(nome: "Sinco", descrizione: "5 carte di fila: un lato o una diagonale")
+        Combinazione(nome: "Centro", descrizione: "La carta in mezzo alla cartella", caselle: [12]),
+        Combinazione(nome: "Poker", descrizione: "Le prime 4 carte della prima riga, stesso valore", caselle: [0, 1, 2, 3]),
+        Combinazione(nome: "Angolo", descrizione: "Le 4 carte ai vertici della cartella", caselle: [0, 4, 20, 24]),
+        Combinazione(nome: "Rombo", descrizione: "Le 4 carte intorno al centro", caselle: [7, 11, 13, 17]),
+        Combinazione(nome: "Sinco", descrizione: "5 carte di fila: un lato o una diagonale", caselle: [0, 6, 12, 18, 24])
     ]
 
     var body: some View {
@@ -125,6 +147,8 @@ struct ContentView: View {
                 .cornerRadius(10)
 
                 CartaView(carta: estratte.last, mazzoScelto: mazzoScelto)
+                    .scaleEffect(scalaCarta)
+                    .animation(.spring(response: 0.28, dampingFraction: 0.65), value: scalaCarta)
 
                 Text(estratte.last?.nome ?? "Pronto")
                     .font(.system(size: 28, weight: .bold))
@@ -168,6 +192,7 @@ struct ContentView: View {
                     .background(Color.white.opacity(0.12))
                     .cornerRadius(12)
 
+                estrazioneAutomatica
                 tabellone
                 cronologia
                 premi
@@ -175,6 +200,27 @@ struct ContentView: View {
             .padding()
         }
         .background(Color(red: 0.09, green: 0.25, blue: 0.17).ignoresSafeArea())
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            if !caricato {
+                carica()
+                caricato = true
+            }
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            automatico = false
+        }
+        .onReceive(timer) { _ in tickAutomatico() }
+        .onChange(of: estratte) { _ in salva() }
+        .onChange(of: mazzoScelto) { _ in salva() }
+        .onChange(of: voceAttiva) { _ in salva() }
+        .onChange(of: premiAssegnati) { _ in salva() }
+        .onChange(of: combinazioneSelezionata) { _ in salva() }
+        .onChange(of: intervallo) { _ in
+            contoAllaRovescia = Int(intervallo)
+            salva()
+        }
         .confirmationDialog("Rimescolare tutto e ricominciare?",
                             isPresented: $mostraConferma,
                             titleVisibility: .visible) {
@@ -183,11 +229,56 @@ struct ContentView: View {
         }
     }
 
+    private var estrazioneAutomatica: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text("Estrazione automatica")
+                    .font(.headline)
+                    .foregroundColor(.white)
+                Spacer()
+                if automatico {
+                    Text("prossima tra \(contoAllaRovescia)s")
+                        .foregroundColor(Color(red: 0.98, green: 0.91, blue: 0.62))
+                        .font(.headline)
+                }
+            }
+
+            Stepper(value: $intervallo, in: 3...30, step: 1) {
+                Text("Ogni \(Int(intervallo)) secondi")
+                    .foregroundColor(.white)
+            }
+
+            Button {
+                if automatico {
+                    automatico = false
+                } else {
+                    automatico = true
+                    estrai()
+                }
+            } label: {
+                Text(automatico ? "FERMA AUTOMATICA" : "AVVIA AUTOMATICA")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+            }
+            .background(automatico ? Color.gray : Color(red: 0.85, green: 0.45, blue: 0.10))
+            .foregroundColor(.white)
+            .cornerRadius(12)
+            .disabled(mazzo.isEmpty && !automatico)
+        }
+        .padding(12)
+        .background(Color.white.opacity(0.12))
+        .cornerRadius(12)
+    }
+
     private var tabellone: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("TABELLONE · carte uscite")
                 .font(.headline)
                 .foregroundColor(.primary)
+            Text("Tocca una casella per verificare se la carta è già uscita")
+                .font(.caption)
+                .foregroundColor(.secondary)
 
             ForEach(Seme.allCases) { seme in
                 HStack(spacing: 1) {
@@ -197,16 +288,31 @@ struct ContentView: View {
                         .frame(width: 54, alignment: .leading)
 
                     ForEach(1...10, id: \.self) { valore in
-                        let uscita = estratte.contains { $0.valore == valore && $0.seme == seme }
-                        let ultima = estratte.last?.valore == valore && estratte.last?.seme == seme
-                        Text(Carta(valore: valore, seme: seme).sigla)
-                            .font(.system(size: 12, weight: .bold))
-                            .frame(width: 25, height: 30)
-                            .background(ultima ? Color.red.opacity(0.55) : (uscita ? seme.colore : Color.white))
-                            .foregroundColor(uscita ? Color.white : Color.gray)
-                            .cornerRadius(4)
+                        let carta = Carta(valore: valore, seme: seme)
+                        let uscita = estratte.contains(carta)
+                        let ultima = estratte.last == carta
+                        Button {
+                            messaggioVerifica = uscita
+                                ? "\(carta.nome): già uscita"
+                                : "\(carta.nome): non ancora uscita"
+                            if voceAttiva { voce.dici(messaggioVerifica) }
+                        } label: {
+                            Text(carta.sigla)
+                                .font(.system(size: 12, weight: .bold))
+                                .frame(width: 25, height: 30)
+                                .background(ultima ? Color.red.opacity(0.55) : (uscita ? seme.colore : Color.white))
+                                .foregroundColor(uscita ? Color.white : Color.gray)
+                                .cornerRadius(4)
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
+            }
+
+            if !messaggioVerifica.isEmpty {
+                Text(messaggioVerifica)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
             }
         }
         .padding(12)
@@ -214,10 +320,25 @@ struct ContentView: View {
         .cornerRadius(14)
     }
 
+    private var testoCronologia: String {
+        estratte.enumerated()
+            .map { "\($0.offset + 1). \($0.element.nome)" }
+            .joined(separator: "\n")
+    }
+
     private var cronologia: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("CRONOLOGIA")
-                .font(.headline)
+            HStack {
+                Text("CRONOLOGIA")
+                    .font(.headline)
+                Spacer()
+                if !estratte.isEmpty {
+                    ShareLink(item: testoCronologia) {
+                        Label("Condividi", systemImage: "square.and.arrow.up")
+                            .font(.subheadline)
+                    }
+                }
+            }
             if estratte.isEmpty {
                 Text("Nessuna carta estratta")
                     .foregroundColor(.secondary)
@@ -238,6 +359,11 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("LE 5 COMBINAZIONI · premi assegnati")
                 .font(.headline)
+            Text("Tocca una combinazione per vedere le caselle sulla mini cartella. La casella con la spunta segna il premio assegnato.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+
+            miniCartella
 
             ForEach(combinazioni) { combinazione in
                 HStack(alignment: .top, spacing: 10) {
@@ -260,6 +386,15 @@ struct ContentView: View {
                     }
                     Spacer()
                 }
+                .padding(6)
+                .background(combinazione.nome == combinazioneSelezionata
+                            ? Color.red.opacity(0.12)
+                            : Color.clear)
+                .cornerRadius(8)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    combinazioneSelezionata = combinazione.nome
+                }
             }
         }
         .padding(12)
@@ -268,21 +403,127 @@ struct ContentView: View {
         .cornerRadius(14)
     }
 
+    private var combinazioneCorrente: Combinazione {
+        combinazioni.first { $0.nome == combinazioneSelezionata } ?? combinazioni[0]
+    }
+
+    private var miniCartella: some View {
+        VStack(spacing: 6) {
+            Text("Mini cartella: \(combinazioneCorrente.nome)")
+                .font(.subheadline)
+                .fontWeight(.semibold)
+
+            VStack(spacing: 4) {
+                ForEach(0..<5, id: \.self) { riga in
+                    HStack(spacing: 4) {
+                        ForEach(0..<5, id: \.self) { colonna in
+                            let indice = riga * 5 + colonna
+                            let evidenziata = combinazioneCorrente.caselle.contains(indice)
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(evidenziata
+                                          ? Color(red: 0.66, green: 0.20, blue: 0.15)
+                                          : Color.white)
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(Color.gray.opacity(0.45), lineWidth: 1)
+                                if indice == 12 {
+                                    Text("★")
+                                        .foregroundColor(evidenziata ? Color.white : Color.gray)
+                                }
+                            }
+                            .frame(width: 38, height: 38)
+                        }
+                    }
+                }
+            }
+
+            if combinazioneCorrente.nome == "Sinco" {
+                Text("Esempio in diagonale: vale anche un lato intero")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+    }
+
     private func estrai() {
-        guard let carta = mazzo.popLast() else { return }
+        guard let carta = mazzo.popLast() else {
+            automatico = false
+            return
+        }
         estratte.append(carta)
+        messaggioVerifica = ""
+        contoAllaRovescia = Int(intervallo)
+        if mazzo.isEmpty { automatico = false }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        scalaCarta = 0.94
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            scalaCarta = 1
+        }
         if voceAttiva { voce.dici(carta.nome) }
+    }
+
+    private func tickAutomatico() {
+        guard automatico else { return }
+        if mazzo.isEmpty {
+            automatico = false
+            return
+        }
+        contoAllaRovescia -= 1
+        if contoAllaRovescia <= 0 {
+            estrai()
+        }
     }
 
     private func annullaUltima() {
         guard let carta = estratte.popLast() else { return }
+        automatico = false
         mazzo.append(carta)
+        messaggioVerifica = ""
     }
 
     private func nuovaPartita() {
+        automatico = false
         mazzo = Carta.mazzoCompleto().shuffled()
         estratte = []
         premiAssegnati = []
+        messaggioVerifica = ""
+        contoAllaRovescia = Int(intervallo)
+        salva()
+    }
+
+    private func salva() {
+        guard caricato else { return }
+        let stato = StatoSalvato(
+            mazzoScelto: mazzoScelto,
+            mazzo: mazzo,
+            estratte: estratte,
+            voceAttiva: voceAttiva,
+            premiAssegnati: Array(premiAssegnati),
+            intervallo: intervallo,
+            combinazioneSelezionata: combinazioneSelezionata
+        )
+        if let dati = try? JSONEncoder().encode(stato) {
+            UserDefaults.standard.set(dati, forKey: "sinco-stato-v3")
+        }
+    }
+
+    private func carica() {
+        guard let dati = UserDefaults.standard.data(forKey: "sinco-stato-v3"),
+              let stato = try? JSONDecoder().decode(StatoSalvato.self, from: dati),
+              stato.mazzo.count + stato.estratte.count == 40,
+              Set(stato.mazzo + stato.estratte).count == 40 else {
+            return
+        }
+        mazzoScelto = stato.mazzoScelto
+        mazzo = stato.mazzo
+        estratte = stato.estratte
+        voceAttiva = stato.voceAttiva
+        premiAssegnati = Set(stato.premiAssegnati)
+        intervallo = min(30, max(3, stato.intervallo))
+        contoAllaRovescia = Int(intervallo)
+        combinazioneSelezionata = stato.combinazioneSelezionata
     }
 }
 
