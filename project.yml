@@ -8,7 +8,9 @@ targets:
     type: application
     platform: iOS
     sources:
-      - Sinco
+      - SincoApp.swift
+      - ContentView.swift
+      - Assets.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sinco.estrattore
