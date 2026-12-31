@@ -1,0 +1,43 @@
+name: Build IPA non firmata
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Scarica il progetto
+        uses: actions/checkout@v4
+
+      - name: Installa XcodeGen
+        run: brew install xcodegen
+
+      - name: Genera il progetto Xcode
+        run: xcodegen generate
+
+      - name: Compila IPA non firmata
+        run: |
+          xcodebuild \
+            -project Sinco.xcodeproj \
+            -target Sinco \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            SYMROOT="$PWD/build" \
+            build
+          APP_PATH="$(find build -name 'Sinco.app' -type d | head -n 1)"
+          test -n "$APP_PATH"
+          rm -rf Payload Sinco-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r Sinco-unsigned.ipa Payload
+
+      - name: Carica IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sinco-unsigned-ipa
+          path: Sinco-unsigned.ipa

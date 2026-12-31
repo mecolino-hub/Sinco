@@ -1,0 +1,32 @@
+name: Sinco
+options:
+  bundleIdPrefix: com.sinco
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Sinco:
+    type: application
+    platform: iOS
+    sources:
+      - SincoApp.swift
+      - ContentView.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sinco.estrattore
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Sinco
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UILaunchStoryboardName: ""
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+schemes:
+  Sinco:
+    build:
+      targets:
+        Sinco: all
+    archive:
+      config: Release
