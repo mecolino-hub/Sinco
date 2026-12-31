@@ -137,14 +137,37 @@ struct ContentView: View {
                         .foregroundColor(.white)
                 }
 
-                Picker("Mazzo", selection: $mazzoScelto) {
-                    Text("Napoletane").tag("Napoletane")
-                    Text("Piacentine").tag("Piacentine")
+                HStack(spacing: 8) {
+                    Button {
+                        mazzoScelto = "Napoletane"
+                    } label: {
+                        Text("Napoletane")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(mazzoScelto == "Napoletane"
+                                        ? Color(red: 0.66, green: 0.20, blue: 0.15)
+                                        : Color.white)
+                            .foregroundColor(mazzoScelto == "Napoletane" ? Color.white : Color.black)
+                            .cornerRadius(10)
+                    }
+                    Button {
+                        mazzoScelto = "Piacentine"
+                    } label: {
+                        Text("Piacentine")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(mazzoScelto == "Piacentine"
+                                        ? Color(red: 0.10, green: 0.32, blue: 0.46)
+                                        : Color.white)
+                            .foregroundColor(mazzoScelto == "Piacentine" ? Color.white : Color.black)
+                            .cornerRadius(10)
+                    }
                 }
-                .pickerStyle(.segmented)
                 .padding(4)
                 .background(Color.white.opacity(0.92))
-                .cornerRadius(10)
+                .cornerRadius(12)
 
                 CartaView(carta: estratte.last, mazzoScelto: mazzoScelto)
                     .allowsHitTesting(false)
@@ -202,6 +225,7 @@ struct ContentView: View {
             .padding()
         }
         .background(Color(red: 0.09, green: 0.25, blue: 0.17).ignoresSafeArea())
+        .preferredColorScheme(.light)
         .onAppear {
             UIApplication.shared.isIdleTimerDisabled = true
             if !caricato {
