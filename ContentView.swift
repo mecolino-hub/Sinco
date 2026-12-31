@@ -531,6 +531,45 @@ struct CartaView: View {
     let carta: Carta?
     let mazzoScelto: String
 
+    private static let foglioNapoletane = caricaFoglio("napoletane")
+    private static let foglioPiacentine = caricaFoglio("piacentine")
+
+    private static func caricaFoglio(_ nome: String) -> UIImage? {
+        guard let url = Bundle.main.url(forResource: nome, withExtension: "jpg") else {
+            return nil
+        }
+        return UIImage(contentsOfFile: url.path)
+    }
+
+    private var foglio: UIImage? {
+        mazzoScelto == "Napoletane" ? Self.foglioNapoletane : Self.foglioPiacentine
+    }
+
+    private func rigaFoglio(_ seme: Seme) -> Int {
+        switch seme {
+        case .denari: return 0
+        case .coppe: return 1
+        case .bastoni: return 2
+        case .spade: return 3
+        }
+    }
+
+    private func cartaVera(_ carta: Carta, foglio: UIImage) -> some View {
+        let larghezza: CGFloat = 250
+        let altezza: CGFloat = 420
+        let colonna = carta.valore - 1
+        let riga = rigaFoglio(carta.seme)
+        return ZStack(alignment: .topLeading) {
+            Image(uiImage: foglio)
+                .resizable()
+                .frame(width: larghezza * 10, height: altezza * 4)
+                .offset(x: -CGFloat(colonna) * larghezza,
+                        y: -CGFloat(riga) * altezza)
+        }
+        .frame(width: larghezza, height: altezza, alignment: .topLeading)
+        .clipped()
+    }
+
     private var coloreBordo: Color {
         mazzoScelto == "Napoletane"
             ? Color(red: 0.66, green: 0.20, blue: 0.15)
@@ -551,7 +590,11 @@ struct CartaView: View {
                 .stroke(coloreBordo, lineWidth: 4)
 
             if let carta = carta {
-                faccia(carta)
+                if let foglio = foglio {
+                    cartaVera(carta, foglio: foglio)
+                } else {
+                    faccia(carta)
+                }
             } else {
                 VStack(spacing: 10) {
                     Text("SINCO")
@@ -569,7 +612,12 @@ struct CartaView: View {
                 )
             }
         }
-        .frame(width: 260, height: 380)
+        .frame(width: 250, height: 420)
+        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22)
+                .stroke(coloreBordo, lineWidth: 4)
+        )
         .shadow(radius: 8)
     }
 
