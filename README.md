@@ -1,0 +1,2 @@
+# Sinco
+Estrattore carte Sinco
