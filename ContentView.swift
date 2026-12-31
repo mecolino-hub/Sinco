@@ -147,6 +147,7 @@ struct ContentView: View {
                 .cornerRadius(10)
 
                 CartaView(carta: estratte.last, mazzoScelto: mazzoScelto)
+                    .allowsHitTesting(false)
                     .scaleEffect(scalaCarta)
                     .animation(.spring(response: 0.28, dampingFraction: 0.65), value: scalaCarta)
 
