@@ -8,8 +8,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - SincoApp.swift
-      - ContentView.swift
+      - Sinco
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sinco.estrattore
@@ -23,6 +22,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UILaunchStoryboardName: ""
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 schemes:
   Sinco:
     build:
