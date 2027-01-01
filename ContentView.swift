@@ -132,7 +132,8 @@ struct ContentView: View {
         case "Piacentine": return Color(red: 0.10, green: 0.32, blue: 0.46)
         case "Siciliane": return Color(red: 0.85, green: 0.45, blue: 0.05)
         case "Bergamasche": return Color(red: 0.15, green: 0.45, blue: 0.25)
-        default: return Color(red: 0.45, green: 0.20, blue: 0.55)
+        case "Bresciane": return Color(red: 0.45, green: 0.20, blue: 0.55)
+        default: return Color(red: 0.00, green: 0.45, blue: 0.50)
         }
     }
 
@@ -148,24 +149,27 @@ struct ContentView: View {
                         .foregroundColor(.white)
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(["Napoletane", "Piacentine", "Siciliane", "Bergamasche", "Bresciane"], id: \.self) { mazzo in
-                            Button {
-                                mazzoScelto = mazzo
-                            } label: {
-                                Text(mazzo)
-                                    .font(.headline)
-                                    .padding(.horizontal, 18)
-                                    .padding(.vertical, 12)
-                                    .background(mazzoScelto == mazzo ? coloreMazzo(mazzo) : Color.white)
-                                    .foregroundColor(mazzoScelto == mazzo ? Color.white : Color.black)
-                                    .cornerRadius(10)
-                            }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8),
+                                    GridItem(.flexible(), spacing: 8),
+                                    GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    ForEach(["Napoletane", "Piacentine", "Siciliane",
+                             "Bergamasche", "Bresciane", "Romagnole"], id: \.self) { mazzo in
+                        Button {
+                            mazzoScelto = mazzo
+                        } label: {
+                            Text(mazzo)
+                                .font(.subheadline.bold())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(mazzoScelto == mazzo ? coloreMazzo(mazzo) : Color.white)
+                                .foregroundColor(mazzoScelto == mazzo ? Color.white : Color.black)
+                                .cornerRadius(10)
                         }
                     }
-                    .padding(4)
                 }
+                .padding(4)
                 .background(Color.white.opacity(0.92))
                 .cornerRadius(12)
 
@@ -619,6 +623,7 @@ struct CartaView: View {
     private static let foglioSiciliane = caricaFoglio("siciliane")
     private static let foglioBergamasche = caricaFoglio("bergamasche")
     private static let foglioBresciane = caricaFoglio("bresciane")
+    private static let foglioRomagnole = caricaFoglio("romagnole")
 
     private static func caricaFoglio(_ nome: String) -> UIImage? {
         guard let url = Bundle.main.url(forResource: nome, withExtension: "jpg") else {
@@ -633,6 +638,7 @@ struct CartaView: View {
         case "Siciliane": return Self.foglioSiciliane
         case "Bergamasche": return Self.foglioBergamasche
         case "Bresciane": return Self.foglioBresciane
+        case "Romagnole": return Self.foglioRomagnole
         default: return Self.foglioNapoletane
         }
     }
@@ -668,6 +674,7 @@ struct CartaView: View {
         case "Siciliane": return Color(red: 0.85, green: 0.45, blue: 0.05)
         case "Bergamasche": return Color(red: 0.15, green: 0.45, blue: 0.25)
         case "Bresciane": return Color(red: 0.45, green: 0.20, blue: 0.55)
+        case "Romagnole": return Color(red: 0.00, green: 0.45, blue: 0.50)
         default: return Color(red: 0.66, green: 0.20, blue: 0.15)
         }
     }

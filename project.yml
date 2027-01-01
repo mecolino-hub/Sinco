@@ -16,11 +16,12 @@ targets:
       - siciliane.jpg
       - bergamasche.jpg
       - bresciane.jpg
+      - romagnole.jpg
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sinco.estrattore
         MARKETING_VERSION: "1.0"
-        CURRENT_PROJECT_VERSION: "10"
+        CURRENT_PROJECT_VERSION: "11"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
