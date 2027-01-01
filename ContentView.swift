@@ -139,11 +139,10 @@ struct ContentView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
-                Color.clear.frame(height: 44)
+            VStack(spacing: 12) {
                 VStack(spacing: 2) {
                     Text("SINCO")
-                        .font(.system(size: 38, weight: .bold))
+                        .font(.system(size: 34, weight: .bold))
                         .foregroundColor(Color(red: 0.98, green: 0.91, blue: 0.62))
                     Text("Il gioco delle 5 combinazioni")
                         .foregroundColor(.white)
@@ -175,11 +174,12 @@ struct ContentView: View {
 
                 CartaView(carta: estratte.last, mazzoScelto: mazzoScelto)
                     .allowsHitTesting(false)
-                    .scaleEffect(scalaCarta)
+                    .scaleEffect(scalaCarta * 0.87)
+                    .frame(height: 365)
                     .animation(.spring(response: 0.28, dampingFraction: 0.65), value: scalaCarta)
 
                 Text(estratte.last?.nome ?? "Pronto")
-                    .font(.system(size: 28, weight: .bold))
+                    .font(.system(size: 26, weight: .bold))
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
 
@@ -202,6 +202,7 @@ struct ContentView: View {
                         if let ultima = estratte.last { voce.dici(ultima.nome) }
                     }
                     Button("Annulla ultima", action: annullaUltima)
+                        .foregroundColor(.white)
                         .disabled(estratte.isEmpty)
                     Button("Mescola") {
                         if estratte.isEmpty || estratte.count == 40 {
