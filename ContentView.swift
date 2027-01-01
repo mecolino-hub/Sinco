@@ -662,7 +662,7 @@ struct CartaView: View {
         case "Piacentine": return 413.0 / 840.0
         case "Siciliane": return 538.0 / 840.0
         case "Bergamasche": return 410.0 / 840.0
-        case "Bresciane": return 356.0 / 840.0
+        case "Bresciane": return 346.0 / 840.0
         case "Romagnole": return 480.0 / 840.0
         default: return 500.0 / 840.0
         }
@@ -703,7 +703,7 @@ struct CartaView: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 22)
-                .fill(carta == nil ? coloreRetro : Color.white)
+                .fill(carta == nil ? coloreRetro : Color(red: 0.99, green: 0.98, blue: 0.96))
             if let carta = carta {
                 if let foglio = foglio {
                     cartaVera(carta, foglio: foglio)
