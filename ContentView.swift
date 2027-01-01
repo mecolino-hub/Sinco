@@ -664,7 +664,7 @@ struct CartaView: View {
         case "Bergamasche": return 410.0 / 840.0
         case "Bresciane": return 346.0 / 840.0
         case "Romagnole": return 480.0 / 840.0
-        default: return 500.0 / 840.0
+        default: return 468.0 / 840.0
         }
     }
 
