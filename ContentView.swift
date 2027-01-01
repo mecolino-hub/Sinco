@@ -659,12 +659,12 @@ struct CartaView: View {
     // cosi' non restano bande bianche ai lati ne' sopra e sotto.
     private var rapportoCarta: CGFloat {
         switch mazzoScelto {
-        case "Piacentine": return 447.0 / 840.0
+        case "Piacentine": return 1030.0 / 2213.0
         case "Siciliane": return 522.0 / 840.0
-        case "Bergamasche": return 447.0 / 840.0
+        case "Bergamasche": return 618.0 / 1114.0
         case "Bresciane": return 402.0 / 840.0
         case "Romagnole": return 728.0 / 1294.0
-        default: return 522.0 / 840.0
+        default: return 702.0 / 1199.0
         }
     }
 
