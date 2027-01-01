@@ -139,10 +139,10 @@ struct ContentView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(spacing: 10) {
                 VStack(spacing: 2) {
                     Text("SINCO")
-                        .font(.system(size: 34, weight: .bold))
+                        .font(.system(size: 32, weight: .bold))
                         .foregroundColor(Color(red: 0.98, green: 0.91, blue: 0.62))
                     Text("Il gioco delle 5 combinazioni")
                         .foregroundColor(.white)
@@ -161,7 +161,7 @@ struct ContentView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.8)
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 12)
+                                .padding(.vertical, 10)
                                 .background(mazzoScelto == mazzo ? coloreMazzo(mazzo) : Color.white)
                                 .foregroundColor(mazzoScelto == mazzo ? Color.white : Color.black)
                                 .cornerRadius(10)
@@ -174,12 +174,12 @@ struct ContentView: View {
 
                 CartaView(carta: estratte.last, mazzoScelto: mazzoScelto)
                     .allowsHitTesting(false)
-                    .scaleEffect(scalaCarta * 0.87)
-                    .frame(height: 365)
+                    .scaleEffect(scalaCarta * 0.78)
+                    .frame(height: 328)
                     .animation(.spring(response: 0.28, dampingFraction: 0.65), value: scalaCarta)
 
                 Text(estratte.last?.nome ?? "Pronto")
-                    .font(.system(size: 26, weight: .bold))
+                    .font(.system(size: 24, weight: .bold))
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
 
@@ -190,7 +190,7 @@ struct ContentView: View {
                     Text(mazzo.isEmpty ? "MAZZO FINITO" : "ESTRAI CARTA")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
+                        .padding(.vertical, 14)
                 }
                 .background(mazzo.isEmpty ? Color.gray : Color(red: 0.66, green: 0.20, blue: 0.15))
                 .foregroundColor(.white)
@@ -217,7 +217,8 @@ struct ContentView: View {
 
                 Toggle("Voce che annuncia la carta", isOn: $voceAttiva)
                     .foregroundColor(.white)
-                    .padding(12)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                     .background(Color.white.opacity(0.12))
                     .cornerRadius(12)
 
