@@ -660,7 +660,7 @@ struct CartaView: View {
     private var rapportoCarta: CGFloat {
         switch mazzoScelto {
         case "Piacentine": return 1090.0 / 2110.0
-        case "Siciliane": return 196.0 / 290.0
+        case "Siciliane": return 642.0 / 1022.0
         case "Bergamasche": return 544.0 / 1058.0
         case "Bresciane": return 181.0 / 417.0
         case "Romagnole": return 706.0 / 1268.0
