@@ -659,12 +659,12 @@ struct CartaView: View {
     // cosi' non restano bande bianche ai lati ne' sopra e sotto.
     private var rapportoCarta: CGFloat {
         switch mazzoScelto {
-        case "Piacentine": return 412.0 / 840.0
-        case "Siciliane": return 512.0 / 840.0
-        case "Bergamasche": return 410.0 / 840.0
-        case "Bresciane": return 346.0 / 840.0
-        case "Romagnole": return 473.0 / 840.0
-        default: return 538.0 / 840.0
+        case "Piacentine": return 447.0 / 840.0
+        case "Siciliane": return 522.0 / 840.0
+        case "Bergamasche": return 447.0 / 840.0
+        case "Bresciane": return 402.0 / 840.0
+        case "Romagnole": return 522.0 / 840.0
+        default: return 522.0 / 840.0
         }
     }
 
@@ -702,8 +702,8 @@ struct CartaView: View {
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 22)
-                .fill(carta == nil ? coloreRetro : Color(red: 0.99, green: 0.98, blue: 0.96))
+            RoundedRectangle(cornerRadius: 8)
+                .fill(carta == nil ? coloreRetro : Color(red: 0.992, green: 0.98, blue: 0.957))
             if let carta = carta {
                 if let foglio = foglio {
                     cartaVera(carta, foglio: foglio)
@@ -728,8 +728,7 @@ struct CartaView: View {
             }
         }
         .frame(width: larghezzaCarta, height: altezzaCarta)
-        .clipShape(RoundedRectangle(cornerRadius: 22))
-        .shadow(radius: 8)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private func faccia(_ carta: Carta) -> some View {
