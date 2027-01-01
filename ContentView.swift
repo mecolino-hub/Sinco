@@ -126,9 +126,20 @@ struct ContentView: View {
         Combinazione(nome: "Sinco", descrizione: "5 carte di fila: un lato o una diagonale", caselle: [0, 6, 12, 18, 24])
     ]
 
+    private func coloreMazzo(_ mazzo: String) -> Color {
+        switch mazzo {
+        case "Napoletane": return Color(red: 0.66, green: 0.20, blue: 0.15)
+        case "Piacentine": return Color(red: 0.10, green: 0.32, blue: 0.46)
+        case "Siciliane": return Color(red: 0.85, green: 0.45, blue: 0.05)
+        case "Bergamasche": return Color(red: 0.15, green: 0.45, blue: 0.25)
+        default: return Color(red: 0.45, green: 0.20, blue: 0.55)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
+                Color.clear.frame(height: 44)
                 VStack(spacing: 2) {
                     Text("SINCO")
                         .font(.system(size: 38, weight: .bold))
@@ -137,35 +148,24 @@ struct ContentView: View {
                         .foregroundColor(.white)
                 }
 
-                HStack(spacing: 8) {
-                    Button {
-                        mazzoScelto = "Napoletane"
-                    } label: {
-                        Text("Napoletane")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(mazzoScelto == "Napoletane"
-                                        ? Color(red: 0.66, green: 0.20, blue: 0.15)
-                                        : Color.white)
-                            .foregroundColor(mazzoScelto == "Napoletane" ? Color.white : Color.black)
-                            .cornerRadius(10)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(["Napoletane", "Piacentine", "Siciliane", "Bergamasche", "Bresciane"], id: \.self) { mazzo in
+                            Button {
+                                mazzoScelto = mazzo
+                            } label: {
+                                Text(mazzo)
+                                    .font(.headline)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 12)
+                                    .background(mazzoScelto == mazzo ? coloreMazzo(mazzo) : Color.white)
+                                    .foregroundColor(mazzoScelto == mazzo ? Color.white : Color.black)
+                                    .cornerRadius(10)
+                            }
+                        }
                     }
-                    Button {
-                        mazzoScelto = "Piacentine"
-                    } label: {
-                        Text("Piacentine")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
-                            .background(mazzoScelto == "Piacentine"
-                                        ? Color(red: 0.10, green: 0.32, blue: 0.46)
-                                        : Color.white)
-                            .foregroundColor(mazzoScelto == "Piacentine" ? Color.white : Color.black)
-                            .cornerRadius(10)
-                    }
+                    .padding(4)
                 }
-                .padding(4)
                 .background(Color.white.opacity(0.92))
                 .cornerRadius(12)
 
@@ -616,6 +616,9 @@ struct CartaView: View {
 
     private static let foglioNapoletane = caricaFoglio("napoletane")
     private static let foglioPiacentine = caricaFoglio("piacentine")
+    private static let foglioSiciliane = caricaFoglio("siciliane")
+    private static let foglioBergamasche = caricaFoglio("bergamasche")
+    private static let foglioBresciane = caricaFoglio("bresciane")
 
     private static func caricaFoglio(_ nome: String) -> UIImage? {
         guard let url = Bundle.main.url(forResource: nome, withExtension: "jpg") else {
@@ -625,7 +628,13 @@ struct CartaView: View {
     }
 
     private var foglio: UIImage? {
-        mazzoScelto == "Napoletane" ? Self.foglioNapoletane : Self.foglioPiacentine
+        switch mazzoScelto {
+        case "Piacentine": return Self.foglioPiacentine
+        case "Siciliane": return Self.foglioSiciliane
+        case "Bergamasche": return Self.foglioBergamasche
+        case "Bresciane": return Self.foglioBresciane
+        default: return Self.foglioNapoletane
+        }
     }
 
     private func rigaFoglio(_ seme: Seme) -> Int {
@@ -654,16 +663,16 @@ struct CartaView: View {
     }
 
     private var coloreBordo: Color {
-        mazzoScelto == "Napoletane"
-            ? Color(red: 0.66, green: 0.20, blue: 0.15)
-            : Color(red: 0.10, green: 0.32, blue: 0.46)
+        switch mazzoScelto {
+        case "Piacentine": return Color(red: 0.10, green: 0.32, blue: 0.46)
+        case "Siciliane": return Color(red: 0.85, green: 0.45, blue: 0.05)
+        case "Bergamasche": return Color(red: 0.15, green: 0.45, blue: 0.25)
+        case "Bresciane": return Color(red: 0.45, green: 0.20, blue: 0.55)
+        default: return Color(red: 0.66, green: 0.20, blue: 0.15)
+        }
     }
 
-    private var coloreRetro: Color {
-        mazzoScelto == "Napoletane"
-            ? Color(red: 0.57, green: 0.17, blue: 0.13)
-            : Color(red: 0.10, green: 0.32, blue: 0.46)
-    }
+    private var coloreRetro: Color { coloreBordo }
 
     var body: some View {
         ZStack {
