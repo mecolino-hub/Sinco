@@ -177,6 +177,7 @@ struct ContentView: View {
                     .scaleEffect(scalaCarta * 0.78)
                     .frame(height: 328)
                     .animation(.spring(response: 0.28, dampingFraction: 0.65), value: scalaCarta)
+                    .animation(.easeInOut(duration: 0.25), value: mazzoScelto)
 
                 Text(estratte.last?.nome ?? "Pronto")
                     .font(.system(size: 24, weight: .bold))
@@ -654,9 +655,25 @@ struct CartaView: View {
         }
     }
 
+    // Ogni mazzo ha le sue proporzioni: il riquadro si adatta alla carta,
+    // cosi' non restano bande bianche ai lati ne' sopra e sotto.
+    private var rapportoCarta: CGFloat {
+        switch mazzoScelto {
+        case "Piacentine": return 413.0 / 840.0
+        case "Siciliane": return 538.0 / 840.0
+        case "Bergamasche": return 410.0 / 840.0
+        case "Bresciane": return 356.0 / 840.0
+        case "Romagnole": return 480.0 / 840.0
+        default: return 500.0 / 840.0
+        }
+    }
+
+    private var altezzaCarta: CGFloat { 420 }
+    private var larghezzaCarta: CGFloat { altezzaCarta * rapportoCarta }
+
     private func cartaVera(_ carta: Carta, foglio: UIImage) -> some View {
-        let larghezza: CGFloat = 250
-        let altezza: CGFloat = 420
+        let larghezza: CGFloat = larghezzaCarta
+        let altezza: CGFloat = altezzaCarta
         let colonna = carta.valore - 1
         let riga = rigaFoglio(carta.seme)
         return ZStack(alignment: .topLeading) {
@@ -710,7 +727,7 @@ struct CartaView: View {
                 )
             }
         }
-        .frame(width: 250, height: 420)
+        .frame(width: larghezzaCarta, height: altezzaCarta)
         .clipShape(RoundedRectangle(cornerRadius: 22))
         .shadow(radius: 8)
     }
