@@ -687,9 +687,6 @@ struct CartaView: View {
         ZStack {
             RoundedRectangle(cornerRadius: 22)
                 .fill(carta == nil ? coloreRetro : Color.white)
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(coloreBordo, lineWidth: 4)
-
             if let carta = carta {
                 if let foglio = foglio {
                     cartaVera(carta, foglio: foglio)
@@ -715,10 +712,6 @@ struct CartaView: View {
         }
         .frame(width: 250, height: 420)
         .clipShape(RoundedRectangle(cornerRadius: 22))
-        .overlay(
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(coloreBordo, lineWidth: 4)
-        )
         .shadow(radius: 8)
     }
 
