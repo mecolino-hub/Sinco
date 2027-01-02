@@ -322,11 +322,11 @@ struct ContentView: View {
     // Cartelle originali Sinco, trascritte dalle foto: D=Denari C=Coppe B=Bastoni S=Spade.
     private static let cartelleOriginali: [Int: String] = [
         1: "1D 1S 1B 1C 10D 10S 10B 10C 2D 2S 2B 2C 7D 3D 3S 3B 3C 4D 4S 4B 4C 5C 6B 7C 9S",
-        2: "2D 2S 2B 2C 9D 9S 9B 9C 3D 3S 3B 3C 8D 4S 4D 4B 4C 5D 5S 5B 5C 6S 6B 8C 10B",
+        2: "2D 2S 2B 2C 9D 9S 9B 9C 3D 3S 3B 3C 8D 4S 4D 4B 4C 5D 5S 5B 5C 6S 7B 8C 10B",
         3: "3S 3D 3B 3C 8D 8S 8B 8C 4D 4S 4B 4C 9D 5D 5S 5B 5C 6D 6S 6B 6C 1C 7S 10C 9B",
         4: "4D 4S 4B 4C 7D 7S 7B 7C 5D 5S 5B 5C 10D 6D 6S 6B 6C 8D 8S 8B 8C 1B 3C 9S 10S",
         5: "5D 5S 5B 5C 6D 6S 6B 6C 10D 10B 10S 10C 4D 7D 7S 7B 7C 1D 1S 1B 1C 2S 3B 4S 8C",
-        6: "6D 6S 6B 6C 5D 4S 5B 5C 1D 1S 1B 1C 3D 8D 8S 2D 8C 8B 2S 2B 2C 3B 4B 7S 9C",
+        6: "6D 6S 6B 6C 5D 5S 5B 5C 1D 1S 1B 1C 3D 8D 8S 2D 8C 8B 2S 2B 2C 3B 4B 7S 9C",
         7: "7D 7S 7B 7C 4D 4S 4B 4C 9D 9S 9B 9C 1D 10D 10S 10C 10B 3D 3S 3B 3C 2B 6D 5S 2S",
         8: "8D 8S 8B 8C 3D 3S 3B 3C 1D 6S 4B 10S 6D 2D 2S 2B 2C 9D 9S 9B 9C 1S 4C 5C 7D",
         9: "9D 9S 9B 9C 2D 2S 2B 2C 7D 7S 7B 7C 5D 1S 1D 1B 1C 10D 10S 10B 10C 3S 5B 6C 8B",
@@ -466,10 +466,6 @@ struct ContentView: View {
                             .padding(.vertical, 10)
                             .background(finePartitaScelta == scelta ? Color(red: 0.66, green: 0.20, blue: 0.15) : Color.clear)
                             .foregroundColor(.white)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10)
-                                    .stroke(finePartitaScelta == scelta ? Color.clear : Color.white.opacity(0.35), lineWidth: 1)
-                            )
                             .cornerRadius(10)
                     }
                     .disabled(partitaIniziata)
