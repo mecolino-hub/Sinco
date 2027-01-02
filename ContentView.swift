@@ -101,15 +101,42 @@ struct StatoSalvato: Codable {
     var partitaIniziata: Bool?
 }
 
-final class Voce: ObservableObject {
+final class Voce: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private let sintetizzatore = AVSpeechSynthesizer()
+    private var fraseFinale: AVSpeechUtterance?
+    private var alTermine: (() -> Void)?
+
+    override init() {
+        super.init()
+        sintetizzatore.delegate = self
+    }
 
     func dici(_ testo: String) {
+        fraseFinale = nil
+        alTermine = nil
         sintetizzatore.stopSpeaking(at: .immediate)
         let frase = AVSpeechUtterance(string: testo)
         frase.voice = AVSpeechSynthesisVoice(language: "it-IT")
         frase.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
         sintetizzatore.speak(frase)
+    }
+
+    func diciFinale(_ testo: String, alTermine: @escaping () -> Void) {
+        sintetizzatore.stopSpeaking(at: .immediate)
+        let frase = AVSpeechUtterance(string: testo)
+        frase.voice = AVSpeechSynthesisVoice(language: "it-IT")
+        frase.rate = AVSpeechUtteranceDefaultSpeechRate * 0.92
+        fraseFinale = frase
+        self.alTermine = alTermine
+        sintetizzatore.speak(frase)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        guard utterance === fraseFinale else { return }
+        fraseFinale = nil
+        let azione = alTermine
+        alTermine = nil
+        DispatchQueue.main.async { azione?() }
     }
 }
 
@@ -136,6 +163,7 @@ struct ContentView: View {
     @State private var partitaFinita = false
     @State private var finePartitaScelta = "Sinco"
     @State private var partitaIniziata = false
+    @State private var tokenFinePartita = 0
     @State private var primiVincitori: [String: [String]] = [:]
     @State private var primeCaselle: [String: [Int]] = [:]
 
@@ -713,7 +741,7 @@ struct ContentView: View {
     private var caselleFatte: Set<Int> { Set(primeCaselle[combinazioneCorrente.nome.uppercased()] ?? []) }
     private var miniCartella: some View {
         VStack(spacing: 6) {
-            Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" : " · FATTA da " + vincitoriCombinazione.joined(separator: ", ")))
+            Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" : " · FATTO da " + vincitoriCombinazione.joined(separator: ", ")))
                 .font(.subheadline)
                 .fontWeight(.semibold)
 
@@ -773,10 +801,10 @@ struct ContentView: View {
         let tutteFatte = ["CENTRO","POKER","ANGOLO","ROMBO","SINCO"].allSatisfy { annunciate.contains("TIPO-" + $0) }
         if finePartitaScelta == "Sinco", nuove.contains(where: { $0.nome == "SINCO" }) {
             automatico = false; partitaFinita = true
-            if voceAttiva { DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { voce.dici("Partita terminata. Il piatto piange. Iniziate una nuova partita.") } }
+            annunciaFineEAzzera("Partita terminata. Il piatto piange. Iniziate una nuova partita.")
         } else if finePartitaScelta == "Tutte", tutteFatte, !nuove.isEmpty {
             automatico = false; partitaFinita = true
-            if voceAttiva { DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { voce.dici("Partita terminata. Iniziate una nuova partita.") } }
+            annunciaFineEAzzera("Partita terminata. Iniziate una nuova partita.")
         }
         salva()
         messaggioVerifica = ""
@@ -788,6 +816,29 @@ struct ContentView: View {
             scalaCarta = 1
         }
         if voceAttiva { voce.dici(carta.nome) }
+    }
+
+    private func annunciaFineEAzzera(_ testo: String) {
+        tokenFinePartita += 1
+        let token = tokenFinePartita
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) {
+            guard partitaFinita, token == tokenFinePartita else { return }
+            if voceAttiva {
+                voce.diciFinale(testo) {
+                    guard partitaFinita, token == tokenFinePartita else { return }
+                    nuovaPartita()
+                }
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    guard partitaFinita, token == tokenFinePartita else { return }
+                    nuovaPartita()
+                }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+            guard partitaFinita, token == tokenFinePartita else { return }
+            nuovaPartita()
+        }
     }
 
     private func tickAutomatico() {
@@ -810,6 +861,7 @@ struct ContentView: View {
     }
 
     private func nuovaPartita() {
+        tokenFinePartita += 1
         automatico = false
         mazzo = Carta.mazzoCompleto().shuffled()
         estratte = []
