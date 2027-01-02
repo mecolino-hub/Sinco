@@ -352,7 +352,7 @@ struct ContentView: View {
             func centro(_ i: Int) -> CGPoint {
                 CGPoint(x: CGFloat(i % 5) * (cw + 4) + cw / 2, y: CGFloat(i / 5) * (ch + 4) + ch / 2)
             }
-            Path { p in
+            return Path { p in
                 for (a, b) in [(0, 24), (4, 20), (0, 4), (20, 24), (0, 20), (4, 24), (7, 11), (11, 17), (17, 13), (13, 7)] {
                     p.move(to: centro(a)); p.addLine(to: centro(b))
                 }
