@@ -7,13 +7,16 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - name: Scarica il progetto
         uses: actions/checkout@v4
 
       - name: Installa XcodeGen
-        run: brew install xcodegen
+        run: |
+          curl -fLsS https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o /tmp/xcodegen.zip
+          unzip -oq /tmp/xcodegen.zip -d /tmp
+          echo "/tmp/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Genera il progetto Xcode
         run: xcodegen generate
