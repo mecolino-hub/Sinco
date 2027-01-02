@@ -338,20 +338,19 @@ struct ContentView: View {
                         ForEach(0..<5, id: \.self) { colonna in
                             let i = riga * 5 + colonna; let carta = carte[i]
                             let uscita = estratte.contains(carta); let vincente = vincenti.contains(i)
-                            VStack(spacing: 0) {
-                                Text(carta.sigla).font(.system(size: 15, weight: .bold))
-                                Text(carta.seme.simbolo).font(.system(size: 15))
-                            }
-                            .foregroundColor(uscita ? .white : carta.seme.colore)
-                            .frame(maxWidth: .infinity).frame(height: 46)
-                            .background(vincente ? Color(red: 0.85, green: 0.45, blue: 0.05) : (uscita ? Color(red: 0.18, green: 0.49, blue: 0.20) : Color.white))
-                            .cornerRadius(8)
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(vincente ? Color.yellow : Color.gray.opacity(0.35), lineWidth: vincente ? 3 : 1))
+                            MiniCartaView(carta: carta, mazzoScelto: mazzoScelto)
+                                .frame(maxWidth: .infinity).frame(height: 84)
+                                .overlay(uscita ? Color.green.opacity(vincente ? 0.15 : 0.38) : Color.clear)
+                                .overlay(alignment: .topTrailing) {
+                                    if uscita { Text(vincente ? "★" : "✓").font(.system(size: 16, weight: .bold)).foregroundColor(vincente ? .yellow : .white).padding(2).background(Color.black.opacity(0.45)).clipShape(Circle()).padding(2) }
+                                }
+                                .cornerRadius(6)
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(vincente ? Color.orange : (uscita ? Color.green : Color.gray.opacity(0.4)), lineWidth: vincente ? 4 : (uscita ? 3 : 1)))
                         }
                     }
                 }
             }
-            Text("Verde = carta uscita · Arancio con bordo giallo = combinazione vincente").font(.caption2).foregroundColor(.secondary)
+            Text("✓ verde = carta uscita · ★ bordo arancio = combinazione vincente").font(.caption2).foregroundColor(.secondary)
         }.padding(12).background(Color(red: 1.0, green: 0.97, blue: 0.91)).cornerRadius(14)
     }
 
@@ -954,6 +953,58 @@ struct CartaView: View {
         case 8: return "♟"
         case 9: return "♞"
         default: return "♚"
+        }
+    }
+}
+
+
+struct MiniCartaView: View {
+    let carta: Carta
+    let mazzoScelto: String
+    private static let fogli: [String: UIImage?] = Dictionary(uniqueKeysWithValues: ["napoletane","piacentine","siciliane","bergamasche","bresciane","romagnole"].map { nome in
+        (nome, Bundle.main.url(forResource: nome, withExtension: "jpg").flatMap { UIImage(contentsOfFile: $0.path) })
+    })
+    private var foglio: UIImage? {
+        let nome: String
+        switch mazzoScelto {
+        case "Piacentine": nome = "piacentine"
+        case "Siciliane": nome = "siciliane"
+        case "Bergamasche": nome = "bergamasche"
+        case "Bresciane": nome = "bresciane"
+        case "Romagnole": nome = "romagnole"
+        default: nome = "napoletane"
+        }
+        return Self.fogli[nome] ?? nil
+    }
+    private var rapporto: CGFloat {
+        switch mazzoScelto {
+        case "Piacentine": return 1090.0 / 2110.0
+        case "Siciliane": return 642.0 / 1022.0
+        case "Bergamasche": return 544.0 / 1058.0
+        case "Bresciane": return 181.0 / 417.0
+        case "Romagnole": return 706.0 / 1268.0
+        default: return 638.0 / 1127.0
+        }
+    }
+    private var riga: Int {
+        switch carta.seme { case .denari: return 0; case .coppe: return 1; case .bastoni: return 2; case .spade: return 3 }
+    }
+    var body: some View {
+        GeometryReader { geo in
+            let h = geo.size.height
+            let w = min(geo.size.width, h * rapporto)
+            ZStack {
+                Color.white
+                if let foglio = foglio {
+                    Image(uiImage: foglio).resizable()
+                        .frame(width: w * 10, height: h * 4)
+                        .offset(x: -CGFloat(carta.valore - 1) * w, y: -CGFloat(riga) * h)
+                        .frame(width: w, height: h, alignment: .topLeading).clipped()
+                } else {
+                    VStack(spacing: 0) { Text(carta.sigla).bold(); Text(carta.seme.simbolo) }
+                        .foregroundColor(carta.seme.colore)
+                }
+            }.frame(width: geo.size.width, height: h)
         }
     }
 }
