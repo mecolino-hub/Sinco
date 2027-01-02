@@ -281,11 +281,6 @@ struct ContentView: View {
             contoAllaRovescia = Int(intervallo)
             salva()
         }
-        .confirmationDialog("🏆 " + vincitoreSinco + ". Partita terminata.", isPresented: $mostraFinePartita, titleVisibility: .visible) {
-            Button("Continua per le combinazioni non vinte") { continuaCombinazioni = true; partitaFinita = false }
-            Button("Termina partita", role: .destructive) { if voceAttiva { voce.dici("Partita terminata. Il piatto piange. Iniziate una nuova partita.") } }
-            Button("Nuova partita") { nuovaPartita() }
-        }
         .confirmationDialog("Rimescolare tutto e ricominciare?",
                             isPresented: $mostraConferma,
                             titleVisibility: .visible) {
@@ -689,6 +684,9 @@ struct ContentView: View {
                             : Color.clear)
                 .cornerRadius(8)
                 .contentShape(Rectangle())
+                .onTapGesture {
+                    combinazioneSelezionata = combinazione.nome
+                }
             }
         }
         .padding(12)
@@ -722,7 +720,7 @@ struct ContentView: View {
     }
     private var miniCartella: some View {
         VStack(spacing: 6) {
-            Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" : " · FATTA da " + vincitoriCombinazione.joined(separator: ", ")))
+            Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" :  · FATTO da " + vincitoriCombinazione.joined(separator: ", ")))
                 .font(.subheadline)
                 .fontWeight(.semibold)
 
@@ -759,7 +757,7 @@ struct ContentView: View {
     }
 
     private func estrai() {
-        guard !partitaFinita || continuaCombinazioni else { mostraFinePartita = true; return }
+        guard !partitaFinita || continuaCombinazioni else { return }
         guard let carta = mazzo.popLast() else {
             automatico = false
             return
@@ -786,7 +784,8 @@ struct ContentView: View {
             var nomi: [String] = []
             for a in assegnazioni {
                 if vincite(cartella: cartella(numero: a.numero)).contains(where: { $0.nome == v.nome }) {
-                    nomi.append("\(a.nome) (cart. \(a.numero))")
+                    let voceNome = "\(a.nome) (cart. \(a.numero))"
+                    if !nomi.contains(voceNome) { nomi.append(voceNome) }
                 }
             }
             primiVincitori[v.nome] = nomi
@@ -798,6 +797,11 @@ struct ContentView: View {
         } else if tutteFatte && !nuove.isEmpty {
             automatico = false; partitaFinita = true; continuaCombinazioni = false
             if voceAttiva { DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { voce.dici("Partita terminata. Iniziate una nuova partita.") } }
+        }
+        if partitaFinita {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 9) {
+                if partitaFinita { nuovaPartita() }
+            }
         }
         salva()
         messaggioVerifica = ""
