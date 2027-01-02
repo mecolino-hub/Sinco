@@ -78,6 +78,12 @@ struct Combinazione: Identifiable {
     var id: String { nome }
 }
 
+struct Giocatore: Identifiable, Codable, Hashable {
+    var id = UUID()
+    var nome: String
+    var cartelle: Int
+}
+
 struct StatoSalvato: Codable {
     var mazzoScelto: String
     var mazzo: [Carta]
@@ -86,6 +92,7 @@ struct StatoSalvato: Codable {
     var premiAssegnati: [String]
     var intervallo: Double
     var combinazioneSelezionata: String
+    var giocatori: [Giocatore]?
 }
 
 final class Voce: ObservableObject {
@@ -115,6 +122,9 @@ struct ContentView: View {
     @State private var messaggioVerifica = ""
     @State private var scalaCarta: CGFloat = 1
     @State private var caricato = false
+    @State private var giocatori: [Giocatore] = []
+    @State private var nuovoNome = ""
+    @State private var nuoveCartelle = 1
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -224,6 +234,7 @@ struct ContentView: View {
                     .cornerRadius(12)
 
                 estrazioneAutomatica
+                sezioneGiocatori
                 tabellone
                 cronologia
                 premi
@@ -260,6 +271,64 @@ struct ContentView: View {
             Button("Nuova partita", role: .destructive) { nuovaPartita() }
             Button("Annulla", role: .cancel) { }
         }
+    }
+
+
+    private var totaleCartelle: Int { giocatori.reduce(0) { $0 + $1.cartelle } }
+    private var cartelleLibere: Int { max(0, 10 - totaleCartelle) }
+
+    private var sezioneGiocatori: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("GIOCATORI").font(.headline)
+                Spacer()
+                Text("\(totaleCartelle)/10 cartelle")
+                    .font(.subheadline.bold())
+                    .foregroundColor(totaleCartelle == 10 ? .green : .secondary)
+            }
+            Text(cartelleLibere == 0 ? "Tutte le 10 cartelle sono assegnate" : "Cartelle ancora libere: \(cartelleLibere). Se siete in meno di 10, chi vuole puo' prenderne piu' di una.")
+                .font(.caption).foregroundColor(.secondary)
+
+            HStack(spacing: 8) {
+                TextField("Nome giocatore", text: $nuovoNome)
+                    .textFieldStyle(.roundedBorder)
+                Stepper(value: $nuoveCartelle, in: 1...max(1, cartelleLibere)) {
+                    Text("\(nuoveCartelle) \(nuoveCartelle == 1 ? "cartella" : "cartelle")")
+                        .font(.subheadline.bold()).frame(minWidth: 78)
+                }
+                .fixedSize()
+            }
+            Button {
+                let nome = nuovoNome.trimmingCharacters(in: .whitespaces)
+                guard !nome.isEmpty, cartelleLibere > 0 else { return }
+                giocatori.append(Giocatore(nome: nome, cartelle: min(nuoveCartelle, cartelleLibere)))
+                nuovoNome = ""; nuoveCartelle = 1; salva()
+            } label: {
+                Label("Aggiungi giocatore", systemImage: "person.badge.plus")
+                    .frame(maxWidth: .infinity).padding(.vertical, 10)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(nuovoNome.trimmingCharacters(in: .whitespaces).isEmpty || cartelleLibere == 0)
+
+            ForEach($giocatori) { $giocatore in
+                HStack(spacing: 8) {
+                    Image(systemName: "person.fill").foregroundColor(.secondary)
+                    Text(giocatore.nome).font(.body.bold()).lineLimit(1)
+                    Spacer()
+                    Stepper(value: $giocatore.cartelle, in: 1...(giocatore.cartelle + cartelleLibere)) {
+                        Text("\(giocatore.cartelle)").font(.headline).frame(minWidth: 24)
+                    }
+                    .fixedSize()
+                    .onChange(of: giocatore.cartelle) { _ in salva() }
+                    Button(role: .destructive) {
+                        giocatori.removeAll { $0.id == giocatore.id }; salva()
+                    } label: { Image(systemName: "trash") }
+                }
+                .padding(8).background(Color.white).cornerRadius(10)
+            }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(red: 1.0, green: 0.97, blue: 0.91)).cornerRadius(14)
     }
 
     private var estrazioneAutomatica: some View {
@@ -592,7 +661,8 @@ struct ContentView: View {
             voceAttiva: voceAttiva,
             premiAssegnati: Array(premiAssegnati),
             intervallo: intervallo,
-            combinazioneSelezionata: combinazioneSelezionata
+            combinazioneSelezionata: combinazioneSelezionata,
+            giocatori: giocatori
         )
         if let dati = try? JSONEncoder().encode(stato) {
             UserDefaults.standard.set(dati, forKey: "sinco-stato-v3")
@@ -614,6 +684,7 @@ struct ContentView: View {
         intervallo = min(30, max(3, stato.intervallo))
         contoAllaRovescia = Int(intervallo)
         combinazioneSelezionata = stato.combinazioneSelezionata
+        giocatori = stato.giocatori ?? []
     }
 }
 
