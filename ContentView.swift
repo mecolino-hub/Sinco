@@ -235,6 +235,7 @@ struct ContentView: View {
 
                 estrazioneAutomatica
                 sezioneGiocatori
+                sezioneCartelle
                 tabellone
                 cronologia
                 premi
@@ -273,6 +274,86 @@ struct ContentView: View {
         }
     }
 
+
+
+    private func cartella(numero: Int) -> [Carta] {
+        var rng: UInt64 = UInt64(numero &* 2654435761 &+ 12345)
+        func prossimo() -> UInt64 { rng = rng &* 6364136223846793005 &+ 1442695040888963407; return rng >> 33 }
+        var resto = Carta.mazzoCompleto().filter { $0.valore != numero }
+        for i in stride(from: resto.count - 1, through: 1, by: -1) { resto.swapAt(i, Int(prossimo() % UInt64(i + 1))) }
+        return Seme.allCases.map { Carta(valore: numero, seme: $0) } + Array(resto.prefix(21))
+    }
+    private var lineeSinco: [[Int]] {
+        var l: [[Int]] = []
+        for r in 0..<5 { l.append((0..<5).map { r * 5 + $0 }) }
+        for c in 0..<5 { l.append((0..<5).map { $0 * 5 + c }) }
+        l.append([0,6,12,18,24]); l.append([4,8,12,16,20]); return l
+    }
+    private func vincite(cartella: [Carta]) -> [(nome: String, caselle: [Int])] {
+        let u = Set(estratte)
+        func ok(_ c: [Int]) -> Bool { c.allSatisfy { u.contains(cartella[$0]) } }
+        var r: [(String,[Int])] = []
+        if ok([12]) { r.append(("CENTRO",[12])) }
+        if ok([0,1,2,3]) { r.append(("POKER",[0,1,2,3])) }
+        if ok([0,4,20,24]) { r.append(("ANGOLO",[0,4,20,24])) }
+        if ok([7,11,13,17]) { r.append(("ROMBO",[7,11,13,17])) }
+        for linea in lineeSinco where ok(linea) { r.append(("SINCO",linea)) }
+        return r
+    }
+    private var assegnazioni: [(nome: String, numero: Int)] {
+        var lista: [(String,Int)] = []; var n = 1
+        for g in giocatori { for _ in 0..<g.cartelle { if n <= 10 { lista.append((g.nome,n)); n += 1 } } }
+        return lista
+    }
+    private var sezioneCartelle: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("CARTELLE IN GIOCO").font(.headline).foregroundColor(.white)
+            if giocatori.isEmpty {
+                Text("Aggiungi un giocatore qui sopra: le sue cartelle compaiono qui e le vincite si evidenziano da sole a ogni carta estratta.")
+                    .font(.subheadline).foregroundColor(.white.opacity(0.85))
+            }
+            ForEach(Array(assegnazioni.enumerated()), id: \.offset) { item in
+                vistaCartella(giocatore: item.element.nome, numero: item.element.numero)
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func vistaCartella(giocatore: String, numero: Int) -> some View {
+        let carte = cartella(numero: numero)
+        let vinte = vincite(cartella: carte)
+        let vincenti = Set(vinte.flatMap { $0.caselle })
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("\(giocatore) · Cartella \(numero)").font(.headline)
+                Spacer()
+                Text("Poker di \(Carta(valore: numero, seme: .denari).nomeValore)").font(.caption).foregroundColor(.secondary)
+            }
+            if !vinte.isEmpty {
+                Text("🏆 " + Array(Set(vinte.map { $0.nome })).sorted().joined(separator: " · "))
+                    .font(.headline).foregroundColor(.white).frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .background(Color(red: 0.72, green: 0.53, blue: 0.04)).cornerRadius(10)
+            }
+            VStack(spacing: 4) {
+                ForEach(0..<5, id: \.self) { riga in
+                    HStack(spacing: 4) {
+                        ForEach(0..<5, id: \.self) { colonna in
+                            let i = riga * 5 + colonna; let carta = carte[i]
+                            let uscita = estratte.contains(carta); let vincente = vincenti.contains(i)
+                            VStack(spacing: 0) {
+                                Text(carta.sigla).font(.system(size: 15, weight: .bold))
+                                Text(carta.seme.simbolo).font(.system(size: 15))
+                            }
+                            .foregroundColor(uscita ? .white : carta.seme.colore)
+                            .frame(maxWidth: .infinity).frame(height: 46)
+                            .background(vincente ? Color(red: 0.85, green: 0.45, blue: 0.05) : (uscita ? Color(red: 0.18, green: 0.49, blue: 0.20) : Color.white))
+                            .cornerRadius(8)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(vincente ? Color.yellow : Color.gray.opacity(0.35), lineWidth: vincente ? 3 : 1))
+                        }
+                    }
+                }
+            }
+            Text("Verde = carta uscita · Arancio con bordo giallo = combinazione vincente").font(.caption2).foregroundColor(.secondary)
+        }.padding(12).background(Color(red: 1.0, green: 0.97, blue: 0.91)).cornerRadius(14)
+    }
 
     private var totaleCartelle: Int { giocatori.reduce(0) { $0 + $1.cartelle } }
     private var cartelleLibere: Int { max(0, 10 - totaleCartelle) }
@@ -611,7 +692,10 @@ struct ContentView: View {
             automatico = false
             return
         }
+        let prima = Set(assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { "\(a.nome)-\(a.numero)-\($0.nome)" } })
         estratte.append(carta)
+        let nuove = assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { (chiave: "\(a.nome)-\(a.numero)-\($0.nome)", testo: "\($0.nome) per \(a.nome), cartella \(a.numero)") } }.filter { !prima.contains($0.chiave) }
+        if voceAttiva, let v = nuove.first { DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { voce.dici(v.testo) } }
         messaggioVerifica = ""
         contoAllaRovescia = Int(intervallo)
         if mazzo.isEmpty { automatico = false }
