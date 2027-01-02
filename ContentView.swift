@@ -835,7 +835,7 @@ struct ContentView: View {
         mazzo = Carta.mazzoCompleto().shuffled()
         estratte = []
         premiAssegnati = []
-        annunciate = []; segnate = []; primiVincitori = []; partitaFinita = false; continuaCombinazioni = false; vincitoreSinco = ""
+        annunciate = []; segnate = []; primiVincitori = [:]; partitaFinita = false; continuaCombinazioni = false; vincitoreSinco = ""
         messaggioVerifica = ""
         contoAllaRovescia = Int(intervallo)
         salva()
