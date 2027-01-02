@@ -689,9 +689,6 @@ struct ContentView: View {
                             : Color.clear)
                 .cornerRadius(8)
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    combinazioneSelezionata = combinazione.nome
-                }
             }
         }
         .padding(12)
@@ -705,10 +702,24 @@ struct ContentView: View {
     }
 
     private func combinazioneFatta(_ nome: String) -> Bool {
-        annunciate.contains("TIPO-" + nome.uppercased()) || assegnazioni.contains { a in vincite(cartella: cartella(numero: a.numero)).contains { $0.nome == nome.uppercased() } }
+        if annunciate.contains("TIPO-" + nome.uppercased()) { return true }
+        for a in assegnazioni {
+            for v in vincite(cartella: cartella(numero: a.numero)) {
+                if v.nome == nome.uppercased() { return true }
+            }
+        }
+        return false
     }
     private var vincitoriCombinazione: [String] { primiVincitori[combinazioneCorrente.nome.uppercased()] ?? [] }
-    private var caselleFatte: Set<Int> { Set(assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).filter { $0.nome == combinazioneCorrente.nome.uppercased() }.flatMap { $0.caselle } }) }
+    private var caselleFatte: Set<Int> {
+        var risultato: Set<Int> = []
+        for a in assegnazioni {
+            for v in vincite(cartella: cartella(numero: a.numero)) {
+                if v.nome == combinazioneCorrente.nome.uppercased() { risultato.formUnion(v.caselle) }
+            }
+        }
+        return risultato
+    }
     private var miniCartella: some View {
         VStack(spacing: 6) {
             Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" : " · FATTA da " + vincitoriCombinazione.joined(separator: ", ")))
@@ -753,7 +764,12 @@ struct ContentView: View {
             automatico = false
             return
         }
-        let prima = Set(assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { "\(a.nome)-\(a.numero)-\($0.nome)" } })
+        var prima: Set<String> = []
+        for a in assegnazioni {
+            for v in vincite(cartella: cartella(numero: a.numero)) {
+                prima.insert("\(a.nome)-\(a.numero)-\(v.nome)")
+            }
+        }
         estratte.append(carta)
         var nuove: [(chiave: String, nome: String, testo: String)] = []
         for a in assegnazioni {
