@@ -174,7 +174,7 @@ struct ContentView: View {
         Combinazione(nome: "Poker", descrizione: "Le prime 4 carte della prima riga, stesso valore", caselle: [0, 1, 2, 3]),
         Combinazione(nome: "Angolo", descrizione: "Le 4 carte ai vertici della cartella", caselle: [0, 4, 20, 24]),
         Combinazione(nome: "Rombo", descrizione: "Le 4 carte intorno al centro", caselle: [7, 11, 13, 17]),
-        Combinazione(nome: "Sinco", descrizione: "5 carte di fila: un lato o una diagonale", caselle: [0, 6, 12, 18, 24])
+        Combinazione(nome: "Sinco", descrizione: "5 carte di fila: una diagonale, la prima o l'ultima riga, la prima o l'ultima colonna", caselle: [0, 6, 12, 18, 24])
     ]
 
     private func coloreMazzo(_ mazzo: String) -> Color {
@@ -319,22 +319,56 @@ struct ContentView: View {
 
 
 
-    private static var cacheCartelle: [Int: [Carta]] = [:]
+    // Cartelle originali Sinco, trascritte dalle foto: D=Denari C=Coppe B=Bastoni S=Spade.
+    private static let cartelleOriginali: [Int: String] = [
+        1: "1D 1S 1B 1C 8D 8S 10B 10C 2C 2S 2B 4D 7D 3D 3S 3B 3C 2D 4S 4B 4C 5C 6B 6C 9S",
+        2: "2D 2S 2B 2C 9D 9S 9B 9C 3D 3S 3B 3C 8D 4S 4D 4B 4C 1D 5S 5B 5C 7S 7B 8C 10B",
+        3: "3S 3D 3B 3C 8D 8S 8B 8C 4D 4S 4B 4C 9D 5D 5S 5B 7C 6D 6S 7B 6C 1C 7S 10C 9B",
+        4: "4D 4S 4B 4C 7D 7S 7B 7C 6C 6S 6B 3C 10D 1D 3S 3B 8C 8D 8S 8B 1B 9S 10S 5D 5C",
+        5: "5D 5S 5B 5C 7D 6S 7B 7C 10S 10B 10D 10C 4D 6D 7S 6B 6C 1D 1S 1B 1C 2S 3B 4S 8C",
+        6: "6D 6S 6B 6C 5D 5S 5B 5C 1D 8S 1B 1C 3D 8D 8C 2D 8B 2S 2B 2C 4B 7S 9C 3S 3B",
+        7: "7D 7S 7B 7C 4D 4S 4B 4C 9C 9S 9B 9D 1D 10D 10S 10C 10B 3D 3S 8B 3C 2B 6D 5S 2S",
+        8: "8D 8S 8B 8C 3D 3S 3B 3C 1D 6S 4B 10S 6D 2D 2S 2B 2C 9D 9S 9B 9C 1S 4C 6C 7D",
+        9: "9D 9B 9C 9S 2D 2S 2B 2C 7D 7S 6B 7C 5D 1S 1D 1B 1C 10S 10D 10B 10C 3S 4B 4C 8B",
+        10: "10D 10S 10B 10C 1D 1S 1B 1C 5D 6S 6B 6C 2D 9D 9S 9B 9C 7D 7S 7B 7C 2C 3S 5S 8B"
+    ]
     private func cartella(numero: Int) -> [Carta] {
-        if let c = Self.cacheCartelle[numero] { return c }
-        var rng: UInt64 = UInt64(numero &* 2654435761 &+ 12345)
-        func prossimo() -> UInt64 { rng = rng &* 6364136223846793005 &+ 1442695040888963407; return rng >> 33 }
-        var resto = Carta.mazzoCompleto().filter { $0.valore != numero }
-        for i in stride(from: resto.count - 1, through: 1, by: -1) { resto.swapAt(i, Int(prossimo() % UInt64(i + 1))) }
-        let risultato = Seme.allCases.map { Carta(valore: numero, seme: $0) } + Array(resto.prefix(21))
-        Self.cacheCartelle[numero] = risultato
-        return risultato
+        let testo = Self.cartelleOriginali[numero] ?? Self.cartelleOriginali[1]!
+        return testo.split(separator: " ").map { codice in
+            let seme: Seme
+            switch codice.last {
+            case "D": seme = .denari
+            case "C": seme = .coppe
+            case "B": seme = .bastoni
+            default: seme = .spade
+            }
+            return Carta(valore: Int(codice.dropLast()) ?? 1, seme: seme)
+        }
+    }
+    private var lineeCombinazioni: some View {
+        GeometryReader { geo in
+            let cw = (geo.size.width - 16) / 5
+            let ch = (geo.size.height - 16) / 5
+            func centro(_ i: Int) -> CGPoint {
+                CGPoint(x: CGFloat(i % 5) * (cw + 4) + cw / 2, y: CGFloat(i / 5) * (ch + 4) + ch / 2)
+            }
+            Path { p in
+                for (a, b) in [(0, 24), (4, 20), (0, 4), (20, 24), (0, 20), (4, 24), (7, 11), (11, 17), (17, 13), (13, 7)] {
+                    p.move(to: centro(a)); p.addLine(to: centro(b))
+                }
+            }.stroke(Color.black.opacity(0.55), lineWidth: 1.5)
+        }.allowsHitTesting(false)
     }
     private var lineeSinco: [[Int]] {
-        var l: [[Int]] = []
-        for r in 0..<5 { l.append((0..<5).map { r * 5 + $0 }) }
-        for c in 0..<5 { l.append((0..<5).map { $0 * 5 + c }) }
-        l.append([0,6,12,18,24]); l.append([4,8,12,16,20]); return l
+        // Sinco: solo le due diagonali, la prima e l'ultima riga, la prima e l'ultima colonna.
+        [
+            [0, 6, 12, 18, 24],   // diagonale
+            [4, 8, 12, 16, 20],   // diagonale
+            [0, 1, 2, 3, 4],      // prima riga
+            [20, 21, 22, 23, 24], // ultima riga
+            [0, 5, 10, 15, 20],   // prima colonna
+            [4, 9, 14, 19, 24]    // ultima colonna
+        ]
     }
     private func vincite(cartella: [Carta]) -> [(nome: String, caselle: [Int])] {
         let u = Set(estratte).union(Carta.mazzoCompleto().filter { segnate.contains($0.id) })
@@ -408,6 +442,7 @@ struct ContentView: View {
                     }
                 }
             }
+            .overlay(lineeCombinazioni)
             Text("Tocca una carta per spuntarla a mano · ✓ verde = uscita/spuntata · ★ bordo arancio = vincita").font(.caption2).foregroundColor(.secondary)
         }.padding(12).background(Color(red: 1.0, green: 0.97, blue: 0.91)).cornerRadius(14)
     }
@@ -425,16 +460,19 @@ struct ContentView: View {
                         salva()
                     } label: {
                         Text(scelta == "Sinco" ? "Termina a Sinco" : "Termina a tutte le combinazioni")
-                            .font(.subheadline.bold())
+                            .font(finePartitaScelta == scelta ? .subheadline.bold() : .subheadline)
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
-                            .background(finePartitaScelta == scelta ? Color(red: 0.66, green: 0.20, blue: 0.15) : Color.white)
-                            .foregroundColor(finePartitaScelta == scelta ? Color.white : Color.black)
+                            .background(finePartitaScelta == scelta ? Color(red: 0.66, green: 0.20, blue: 0.15) : Color.clear)
+                            .foregroundColor(.white)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10)
+                                    .stroke(finePartitaScelta == scelta ? Color.clear : Color.white.opacity(0.35), lineWidth: 1)
+                            )
                             .cornerRadius(10)
                     }
                     .disabled(partitaIniziata)
-                    .opacity(partitaIniziata && finePartitaScelta != scelta ? 0.45 : 1)
                 }
             }
             if partitaIniziata {
@@ -768,7 +806,7 @@ struct ContentView: View {
             }
 
             if combinazioneCorrente.nome == "Sinco" {
-                Text("Esempio in diagonale: vale anche un lato intero")
+                Text("Vale in diagonale, sulla prima e ultima riga, sulla prima e ultima colonna")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
