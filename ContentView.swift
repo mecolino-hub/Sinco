@@ -95,6 +95,10 @@ struct StatoSalvato: Codable {
     var giocatori: [Giocatore]?
     var segnate: [String]?
     var annunciate: [String]?
+    var finePartitaScelta: String?
+    var primiVincitori: [String: [String]]?
+    var primeCaselle: [String: [Int]]?
+    var partitaIniziata: Bool?
 }
 
 final class Voce: ObservableObject {
@@ -130,9 +134,10 @@ struct ContentView: View {
     @State private var segnate: Set<String> = []
     @State private var annunciate: Set<String> = []
     @State private var partitaFinita = false
-    @State private var continuaCombinazioni = false
-    @State private var mostraFinePartita = false
-    @State private var vincitoreSinco = ""
+    @State private var finePartitaScelta = "Sinco"
+    @State private var partitaIniziata = false
+    @State private var primiVincitori: [String: [String]] = [:]
+    @State private var primeCaselle: [String: [Int]] = [:]
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -206,7 +211,7 @@ struct ContentView: View {
                     .foregroundColor(.white.opacity(0.85))
 
                 Button(action: estrai) {
-                    Text(mazzo.isEmpty ? "MAZZO FINITO" : (partitaFinita && !continuaCombinazioni ? "PARTITA TERMINATA - SINCO" : "ESTRAI CARTA"))
+                    Text(mazzo.isEmpty ? "MAZZO FINITO" : (partitaFinita ? "PARTITA TERMINATA" : "ESTRAI CARTA"))
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -214,7 +219,7 @@ struct ContentView: View {
                 .background(mazzo.isEmpty ? Color.gray : Color(red: 0.66, green: 0.20, blue: 0.15))
                 .foregroundColor(.white)
                 .cornerRadius(14)
-                .disabled(mazzo.isEmpty)
+                .disabled(mazzo.isEmpty || partitaFinita)
 
                 HStack(spacing: 10) {
                     Button("Ripeti") {
@@ -242,6 +247,7 @@ struct ContentView: View {
                     .cornerRadius(12)
 
                 estrazioneAutomatica
+                sezioneFinePartita
                 sezioneGiocatori
                 sezioneCartelle
                 tabellone
@@ -274,11 +280,6 @@ struct ContentView: View {
         .onChange(of: intervallo) { _ in
             contoAllaRovescia = Int(intervallo)
             salva()
-        }
-        .confirmationDialog("🏆 " + vincitoreSinco + ". Partita terminata.", isPresented: $mostraFinePartita, titleVisibility: .visible) {
-            Button("Continua per le combinazioni non vinte") { continuaCombinazioni = true; partitaFinita = false }
-            Button("Termina partita", role: .destructive) { if voceAttiva { voce.dici("Partita terminata. Il piatto piange. Iniziate una nuova partita.") } }
-            Button("Nuova partita") { nuovaPartita() }
         }
         .confirmationDialog("Rimescolare tutto e ricominciare?",
                             isPresented: $mostraConferma,
@@ -385,6 +386,38 @@ struct ContentView: View {
 
     private var totaleCartelle: Int { giocatori.reduce(0) { $0 + $1.cartelle } }
     private var cartelleLibere: Int { max(0, 10 - totaleCartelle) }
+
+    private var sezioneFinePartita: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("FINE PARTITA").font(.headline).foregroundColor(.white)
+            HStack(spacing: 10) {
+                ForEach(["Sinco", "Tutte"], id: \.self) { scelta in
+                    Button {
+                        finePartitaScelta = scelta
+                        salva()
+                    } label: {
+                        Text(scelta == "Sinco" ? "Termina a Sinco" : "Termina a tutte le combinazioni")
+                            .font(.subheadline.bold())
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(finePartitaScelta == scelta ? Color(red: 0.66, green: 0.20, blue: 0.15) : Color.white)
+                            .foregroundColor(finePartitaScelta == scelta ? Color.white : Color.black)
+                            .cornerRadius(10)
+                    }
+                    .disabled(partitaIniziata)
+                    .opacity(partitaIniziata && finePartitaScelta != scelta ? 0.45 : 1)
+                }
+            }
+            if partitaIniziata {
+                Text("Scelta bloccata: la partita è iniziata.").font(.caption).foregroundColor(.white.opacity(0.8))
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.12))
+        .cornerRadius(14)
+    }
 
     private var sezioneGiocatori: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -634,7 +667,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("LE 5 COMBINAZIONI · premi assegnati")
                 .font(.headline)
-            Text("Tocca una combinazione per vedere le caselle sulla mini cartella. La casella con la spunta segna il premio assegnato.")
+            Text("Tocca una combinazione per vedere le caselle sulla mini cartella. Il quadratino diventa verde solo quando la combinazione è stata fatta.")
                 .font(.caption)
                 .foregroundColor(.secondary)
 
@@ -642,12 +675,9 @@ struct ContentView: View {
 
             ForEach(combinazioni) { combinazione in
                 HStack(alignment: .top, spacing: 10) {
-                    Button {
-                        combinazioneSelezionata = combinazione.nome
-                    } label: {
-                        Image(systemName: (combinazioneFatta(combinazione.nome) || combinazione.nome == combinazioneSelezionata) ? "checkmark.square.fill" : "square").foregroundColor(combinazioneFatta(combinazione.nome) ? .green : .primary)
-                            .font(.title3)
-                    }
+                    Image(systemName: combinazioneFatta(combinazione.nome) ? "checkmark.square.fill" : "square")
+                        .foregroundColor(combinazioneFatta(combinazione.nome) ? .green : .primary)
+                        .font(.title3)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(combinazione.nome).font(.headline)
@@ -663,6 +693,7 @@ struct ContentView: View {
                             : Color.clear)
                 .cornerRadius(8)
                 .contentShape(Rectangle())
+                .onTapGesture { combinazioneSelezionata = combinazione.nome }
             }
         }
         .padding(12)
@@ -676,10 +707,10 @@ struct ContentView: View {
     }
 
     private func combinazioneFatta(_ nome: String) -> Bool {
-        annunciate.contains("TIPO-" + nome.uppercased()) || assegnazioni.contains { a in vincite(cartella: cartella(numero: a.numero)).contains { $0.nome == nome.uppercased() } }
+        annunciate.contains("TIPO-" + nome.uppercased())
     }
-    private var vincitoriCombinazione: [String] { assegnazioni.filter { a in vincite(cartella: cartella(numero: a.numero)).contains { $0.nome == combinazioneCorrente.nome.uppercased() } }.map { "\($0.nome) (cart. \($0.numero))" } }
-    private var caselleFatte: Set<Int> { Set(assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).filter { $0.nome == combinazioneCorrente.nome.uppercased() }.flatMap { $0.caselle } }) }
+    private var vincitoriCombinazione: [String] { primiVincitori[combinazioneCorrente.nome.uppercased()] ?? [] }
+    private var caselleFatte: Set<Int> { Set(primeCaselle[combinazioneCorrente.nome.uppercased()] ?? []) }
     private var miniCartella: some View {
         VStack(spacing: 6) {
             Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" : " · FATTA da " + vincitoriCombinazione.joined(separator: ", ")))
@@ -719,22 +750,33 @@ struct ContentView: View {
     }
 
     private func estrai() {
-        guard !partitaFinita || continuaCombinazioni else { mostraFinePartita = true; return }
+        guard !partitaFinita else { return }
         guard let carta = mazzo.popLast() else {
             automatico = false
             return
         }
         let prima = Set(assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { "\(a.nome)-\(a.numero)-\($0.nome)" } })
+        partitaIniziata = true
         estratte.append(carta)
-        let nuove = assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { (chiave: "\(a.nome)-\(a.numero)-\($0.nome)", nome: $0.nome, testo: "\($0.nome) per \(a.nome), cartella \(a.numero)") } }.filter { !prima.contains($0.chiave) && !annunciate.contains($0.chiave) && !annunciate.contains("TIPO-" + $0.nome) }
-        for v in nuove { annunciate.insert(v.chiave); annunciate.insert("TIPO-" + v.nome); premiAssegnati.insert(v.nome.capitalized) }
+        let nuove = assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { (chiave: "\(a.nome)-\(a.numero)-\($0.nome)", nome: $0.nome, giocatore: a.nome, caselle: $0.caselle, testo: "\($0.nome) per \(a.nome), cartella \(a.numero)") } }.filter { !prima.contains($0.chiave) && !annunciate.contains($0.chiave) && !annunciate.contains("TIPO-" + $0.nome) }
+        for v in nuove {
+            annunciate.insert(v.chiave); annunciate.insert("TIPO-" + v.nome); premiAssegnati.insert(v.nome.capitalized)
+            if primiVincitori[v.nome] == nil {
+                let primi = nuove.filter { $0.nome == v.nome }
+                var nomi: [String] = []
+                for p in primi where !nomi.contains(p.giocatore) { nomi.append(p.giocatore) }
+                primiVincitori[v.nome] = nomi
+                primeCaselle[v.nome] = Array(Set(primi.flatMap { $0.caselle })).sorted()
+            }
+        }
         if voceAttiva, let v = nuove.first { DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { voce.dici(v.testo) } }
         let tutteFatte = ["CENTRO","POKER","ANGOLO","ROMBO","SINCO"].allSatisfy { annunciate.contains("TIPO-" + $0) }
-        if tutteFatte && !nuove.isEmpty {
-            automatico = false; partitaFinita = true; continuaCombinazioni = false
+        if finePartitaScelta == "Sinco", nuove.contains(where: { $0.nome == "SINCO" }) {
+            automatico = false; partitaFinita = true
+            if voceAttiva { DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { voce.dici("Partita terminata. Il piatto piange. Iniziate una nuova partita.") } }
+        } else if finePartitaScelta == "Tutte", tutteFatte, !nuove.isEmpty {
+            automatico = false; partitaFinita = true
             if voceAttiva { DispatchQueue.main.asyncAfter(deadline: .now() + 3.2) { voce.dici("Partita terminata. Iniziate una nuova partita.") } }
-        } else if !continuaCombinazioni, let sinco = nuove.first(where: { $0.nome == "SINCO" }) {
-            automatico = false; partitaFinita = true; vincitoreSinco = sinco.testo; mostraFinePartita = true
         }
         salva()
         messaggioVerifica = ""
@@ -772,7 +814,7 @@ struct ContentView: View {
         mazzo = Carta.mazzoCompleto().shuffled()
         estratte = []
         premiAssegnati = []
-        annunciate = []; segnate = []; partitaFinita = false; continuaCombinazioni = false; vincitoreSinco = ""
+        annunciate = []; segnate = []; partitaFinita = false; partitaIniziata = false; primiVincitori = [:]; primeCaselle = [:]
         messaggioVerifica = ""
         contoAllaRovescia = Int(intervallo)
         salva()
@@ -790,7 +832,11 @@ struct ContentView: View {
             combinazioneSelezionata: combinazioneSelezionata,
             giocatori: giocatori,
             segnate: Array(segnate),
-            annunciate: Array(annunciate)
+            annunciate: Array(annunciate),
+            finePartitaScelta: finePartitaScelta,
+            primiVincitori: primiVincitori,
+            primeCaselle: primeCaselle,
+            partitaIniziata: partitaIniziata
         )
         if let dati = try? JSONEncoder().encode(stato) {
             UserDefaults.standard.set(dati, forKey: "sinco-stato-v3")
@@ -815,6 +861,11 @@ struct ContentView: View {
         giocatori = stato.giocatori ?? []
         segnate = Set(stato.segnate ?? [])
         annunciate = Set(stato.annunciate ?? [])
+        finePartitaScelta = stato.finePartitaScelta ?? "Sinco"
+        partitaIniziata = stato.partitaIniziata ?? !stato.estratte.isEmpty
+        primiVincitori = stato.primiVincitori ?? [:]
+        primeCaselle = stato.primeCaselle ?? [:]
+        partitaFinita = (finePartitaScelta == "Sinco" && annunciate.contains("TIPO-SINCO")) || (finePartitaScelta == "Tutte" && ["CENTRO","POKER","ANGOLO","ROMBO","SINCO"].allSatisfy { annunciate.contains("TIPO-" + $0) })
     }
 }
 
