@@ -718,9 +718,15 @@ struct ContentView: View {
         }
         return risultato
     }
+    private var titoloMiniCartella: String {
+        if vincitoriCombinazione.isEmpty {
+            return "Mini cartella: " + combinazioneCorrente.nome
+        }
+        return "Mini cartella: " + combinazioneCorrente.nome + " - FATTO da " + vincitoriCombinazione.joined(separator: ", ")
+    }
     private var miniCartella: some View {
         VStack(spacing: 6) {
-            Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" :  · FATTO da " + vincitoriCombinazione.joined(separator: ", ")))
+            Text(titoloMiniCartella)
                 .font(.subheadline)
                 .fontWeight(.semibold)
 
