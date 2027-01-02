@@ -246,15 +246,7 @@ struct ContentView: View {
                     .cornerRadius(12)
 
                 estrazioneAutomatica
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("FINE PARTITA").font(.headline).foregroundColor(.white)
-                    Picker("Fine partita", selection: $modalitaFine) {
-                        Text("Termina a Sinco").tag("sinco")
-                        Text("Termina a tutte le combinazioni").tag("tutte")
-                    }.pickerStyle(.segmented).disabled(!estratte.isEmpty)
-                    Text(estratte.isEmpty ? "Scegli prima di iniziare: dopo la prima carta non si puo' cambiare." : (modalitaFine == "sinco" ? "La partita termina appena viene fatto Sinco." : "Si continua finche' sono state fatte tutte le combinazioni."))
-                        .font(.caption).foregroundColor(.white.opacity(0.85))
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                sezioneFinePartita
                 sezioneGiocatori
                 sezioneCartelle
                 tabellone
@@ -395,6 +387,26 @@ struct ContentView: View {
             }
             Text("Tocca una carta per spuntarla a mano · ✓ verde = uscita/spuntata · ★ bordo arancio = vincita").font(.caption2).foregroundColor(.secondary)
         }.padding(12).background(Color(red: 1.0, green: 0.97, blue: 0.91)).cornerRadius(14)
+    }
+
+    private var sezioneFinePartita: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("FINE PARTITA").font(.headline).foregroundColor(.white)
+            Picker("Fine partita", selection: $modalitaFine) {
+                Text("Termina a Sinco").tag("sinco")
+                Text("Termina a tutte le combinazioni").tag("tutte")
+            }
+            .pickerStyle(.segmented)
+            .disabled(!estratte.isEmpty)
+            if estratte.isEmpty {
+                Text("Scegli prima di iniziare: dopo la prima carta non si puo' cambiare.").font(.caption).foregroundColor(.white.opacity(0.85))
+            } else if modalitaFine == "sinco" {
+                Text("La partita termina appena viene fatto Sinco.").font(.caption).foregroundColor(.white.opacity(0.85))
+            } else {
+                Text("Si continua finche' sono state fatte tutte le combinazioni.").font(.caption).foregroundColor(.white.opacity(0.85))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var totaleCartelle: Int { giocatori.reduce(0) { $0 + $1.cartelle } }
@@ -659,7 +671,7 @@ struct ContentView: View {
                     Button {
                         combinazioneSelezionata = combinazione.nome
                     } label: {
-                        Image(systemName: combinazioneFatta(combinazione.nome) ? "checkmark.square.fill" : "square").foregroundColor(combinazioneFatta(combinazione.nome) ? .green : .primary)
+                        Image(systemName: combinazioneFatta(combinazione.nome) ? "checkmark.square.fill" : "square").foregroundColor(combinazioneFatta(combinazione.nome) ? Color.green : Color.primary)
                             .font(.title3)
                     }
 
@@ -743,11 +755,25 @@ struct ContentView: View {
         }
         let prima = Set(assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { "\(a.nome)-\(a.numero)-\($0.nome)" } })
         estratte.append(carta)
-        let nuove = assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).map { (chiave: "\(a.nome)-\(a.numero)-\($0.nome)", nome: $0.nome, testo: "\($0.nome) per \(a.nome), cartella \(a.numero)") } }.filter { !prima.contains($0.chiave) && !annunciate.contains($0.chiave) && !annunciate.contains("TIPO-" + $0.nome) }
+        var nuove: [(chiave: String, nome: String, testo: String)] = []
+        for a in assegnazioni {
+            for v in vincite(cartella: cartella(numero: a.numero)) {
+                let chiave = "\(a.nome)-\(a.numero)-\(v.nome)"
+                if !prima.contains(chiave) && !annunciate.contains(chiave) && !annunciate.contains("TIPO-" + v.nome) {
+                    nuove.append((chiave: chiave, nome: v.nome, testo: "\(v.nome) per \(a.nome), cartella \(a.numero)"))
+                }
+            }
+        }
         for v in nuove { annunciate.insert(v.chiave); annunciate.insert("TIPO-" + v.nome); premiAssegnati.insert(v.nome.capitalized) }
         if voceAttiva, let v = nuove.first { DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { voce.dici(v.testo) } }
         for v in nuove where primiVincitori[v.nome] == nil {
-            primiVincitori[v.nome] = assegnazioni.filter { a in vincite(cartella: cartella(numero: a.numero)).contains { $0.nome == v.nome } }.map { "\($0.nome) (cart. \($0.numero))" }
+            var nomi: [String] = []
+            for a in assegnazioni {
+                if vincite(cartella: cartella(numero: a.numero)).contains(where: { $0.nome == v.nome }) {
+                    nomi.append("\(a.nome) (cart. \(a.numero))")
+                }
+            }
+            primiVincitori[v.nome] = nomi
         }
         let tutteFatte = ["CENTRO","POKER","ANGOLO","ROMBO","SINCO"].allSatisfy { annunciate.contains("TIPO-" + $0) }
         if modalitaFine == "sinco", let sinco = nuove.first(where: { $0.nome == "SINCO" }) {
