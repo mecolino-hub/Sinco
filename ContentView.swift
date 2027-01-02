@@ -93,6 +93,7 @@ struct StatoSalvato: Codable {
     var intervallo: Double
     var combinazioneSelezionata: String
     var giocatori: [Giocatore]?
+    var segnate: [String]?
 }
 
 final class Voce: ObservableObject {
@@ -125,6 +126,7 @@ struct ContentView: View {
     @State private var giocatori: [Giocatore] = []
     @State private var nuovoNome = ""
     @State private var nuoveCartelle = 1
+    @State private var segnate: Set<String> = []
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -262,6 +264,7 @@ struct ContentView: View {
         .onChange(of: voceAttiva) { _ in salva() }
         .onChange(of: premiAssegnati) { _ in salva() }
         .onChange(of: combinazioneSelezionata) { _ in salva() }
+        .onChange(of: segnate) { _ in salva() }
         .onChange(of: intervallo) { _ in
             contoAllaRovescia = Int(intervallo)
             salva()
@@ -276,12 +279,16 @@ struct ContentView: View {
 
 
 
+    private static var cacheCartelle: [Int: [Carta]] = [:]
     private func cartella(numero: Int) -> [Carta] {
+        if let c = Self.cacheCartelle[numero] { return c }
         var rng: UInt64 = UInt64(numero &* 2654435761 &+ 12345)
         func prossimo() -> UInt64 { rng = rng &* 6364136223846793005 &+ 1442695040888963407; return rng >> 33 }
         var resto = Carta.mazzoCompleto().filter { $0.valore != numero }
         for i in stride(from: resto.count - 1, through: 1, by: -1) { resto.swapAt(i, Int(prossimo() % UInt64(i + 1))) }
-        return Seme.allCases.map { Carta(valore: numero, seme: $0) } + Array(resto.prefix(21))
+        let risultato = Seme.allCases.map { Carta(valore: numero, seme: $0) } + Array(resto.prefix(21))
+        Self.cacheCartelle[numero] = risultato
+        return risultato
     }
     private var lineeSinco: [[Int]] {
         var l: [[Int]] = []
@@ -290,7 +297,7 @@ struct ContentView: View {
         l.append([0,6,12,18,24]); l.append([4,8,12,16,20]); return l
     }
     private func vincite(cartella: [Carta]) -> [(nome: String, caselle: [Int])] {
-        let u = Set(estratte)
+        let u = Set(estratte).union(Carta.mazzoCompleto().filter { segnate.contains($0.id) })
         func ok(_ c: [Int]) -> Bool { c.allSatisfy { u.contains(cartella[$0]) } }
         var r: [(String,[Int])] = []
         if ok([12]) { r.append(("CENTRO",[12])) }
@@ -317,6 +324,15 @@ struct ContentView: View {
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    private func linkCartelle(giocatore: String) -> String {
+        let numeri = assegnazioni.filter { $0.nome == giocatore }.map { $0.numero }
+        let oggetto: [String: Any] = ["g": giocatore, "m": mazzoScelto, "c": numeri]
+        let dati = (try? JSONSerialization.data(withJSONObject: oggetto)) ?? Data()
+        let codice = dati.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        return "https://mecolino-hub.github.io/Sinco/#" + codice
+    }
+    private func testoCartella(giocatore: String, numero: Int) -> String { let c = cartella(numero: numero); var t = "SINCO · \(giocatore) · Cartella \(numero)\n"; for r in 0..<5 { t += (0..<5).map { c[r*5+$0].nome }.joined(separator: " | ") + "\n" }; return t }
     private func vistaCartella(giocatore: String, numero: Int) -> some View {
         let carte = cartella(numero: numero)
         let vinte = vincite(cartella: carte)
@@ -326,6 +342,7 @@ struct ContentView: View {
                 Text("\(giocatore) · Cartella \(numero)").font(.headline)
                 Spacer()
                 Text("Poker di \(Carta(valore: numero, seme: .denari).nomeValore)").font(.caption).foregroundColor(.secondary)
+                ShareLink(item: linkCartelle(giocatore: giocatore)) { Image(systemName: "square.and.arrow.up") }
             }
             if !vinte.isEmpty {
                 Text("🏆 " + Array(Set(vinte.map { $0.nome })).sorted().joined(separator: " · "))
@@ -337,7 +354,7 @@ struct ContentView: View {
                     HStack(spacing: 4) {
                         ForEach(0..<5, id: \.self) { colonna in
                             let i = riga * 5 + colonna; let carta = carte[i]
-                            let uscita = estratte.contains(carta); let vincente = vincenti.contains(i)
+                            let uscita = estratte.contains(carta) || segnate.contains(carta.id); let vincente = vincenti.contains(i)
                             MiniCartaView(carta: carta, mazzoScelto: mazzoScelto)
                                 .frame(maxWidth: .infinity).frame(height: 84)
                                 .overlay(uscita ? Color.green.opacity(vincente ? 0.15 : 0.38) : Color.clear)
@@ -346,11 +363,12 @@ struct ContentView: View {
                                 }
                                 .cornerRadius(6)
                                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(vincente ? Color.orange : (uscita ? Color.green : Color.gray.opacity(0.4)), lineWidth: vincente ? 4 : (uscita ? 3 : 1)))
+                                .onTapGesture { if segnate.contains(carta.id) { segnate.remove(carta.id) } else { segnate.insert(carta.id) } }
                         }
                     }
                 }
             }
-            Text("✓ verde = carta uscita · ★ bordo arancio = combinazione vincente").font(.caption2).foregroundColor(.secondary)
+            Text("Tocca una carta per spuntarla a mano · ✓ verde = uscita/spuntata · ★ bordo arancio = vincita").font(.caption2).foregroundColor(.secondary)
         }.padding(12).background(Color(red: 1.0, green: 0.97, blue: 0.91)).cornerRadius(14)
     }
 
@@ -389,11 +407,18 @@ struct ContentView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(nuovoNome.trimmingCharacters(in: .whitespaces).isEmpty || cartelleLibere == 0)
+            if !giocatori.isEmpty {
+                HStack {
+                    Text("Per cambiare giocatore tocca il suo nome e riscrivilo.").font(.caption).foregroundColor(.secondary)
+                    Spacer()
+                    Button("Azzera giocatori", role: .destructive) { giocatori = []; segnate = []; salva() }.font(.caption.bold())
+                }
+            }
 
             ForEach($giocatori) { $giocatore in
                 HStack(spacing: 8) {
                     Image(systemName: "person.fill").foregroundColor(.secondary)
-                    Text(giocatore.nome).font(.body.bold()).lineLimit(1)
+                    TextField("Nome", text: $giocatore.nome).font(.body.bold()).lineLimit(1).onSubmit { salva() }
                     Spacer()
                     Stepper(value: $giocatore.cartelle, in: 1...(giocatore.cartelle + cartelleLibere)) {
                         Text("\(giocatore.cartelle)").font(.headline).frame(minWidth: 24)
@@ -646,9 +671,11 @@ struct ContentView: View {
         combinazioni.first { $0.nome == combinazioneSelezionata } ?? combinazioni[0]
     }
 
+    private var vincitoriCombinazione: [String] { assegnazioni.filter { a in vincite(cartella: cartella(numero: a.numero)).contains { $0.nome == combinazioneCorrente.nome.uppercased() } }.map { "\($0.nome) (cart. \($0.numero))" } }
+    private var caselleFatte: Set<Int> { Set(assegnazioni.flatMap { a in vincite(cartella: cartella(numero: a.numero)).filter { $0.nome == combinazioneCorrente.nome.uppercased() }.flatMap { $0.caselle } }) }
     private var miniCartella: some View {
         VStack(spacing: 6) {
-            Text("Mini cartella: \(combinazioneCorrente.nome)")
+            Text("Mini cartella: \(combinazioneCorrente.nome)" + (vincitoriCombinazione.isEmpty ? "" : " · FATTA da " + vincitoriCombinazione.joined(separator: ", ")))
                 .font(.subheadline)
                 .fontWeight(.semibold)
 
@@ -657,12 +684,10 @@ struct ContentView: View {
                     HStack(spacing: 4) {
                         ForEach(0..<5, id: \.self) { colonna in
                             let indice = riga * 5 + colonna
-                            let evidenziata = combinazioneCorrente.caselle.contains(indice)
+                            let evidenziata = combinazioneCorrente.caselle.contains(indice); let fatta = caselleFatte.contains(indice)
                             ZStack {
                                 RoundedRectangle(cornerRadius: 6)
-                                    .fill(evidenziata
-                                          ? Color(red: 0.66, green: 0.20, blue: 0.15)
-                                          : Color.white)
+                                    .fill(fatta ? Color(red: 0.85, green: 0.45, blue: 0.05) : (evidenziata ? Color(red: 0.66, green: 0.20, blue: 0.15) : Color.white))
                                 RoundedRectangle(cornerRadius: 6)
                                     .stroke(Color.gray.opacity(0.45), lineWidth: 1)
                                 if indice == 12 {
@@ -745,7 +770,8 @@ struct ContentView: View {
             premiAssegnati: Array(premiAssegnati),
             intervallo: intervallo,
             combinazioneSelezionata: combinazioneSelezionata,
-            giocatori: giocatori
+            giocatori: giocatori,
+            segnate: Array(segnate)
         )
         if let dati = try? JSONEncoder().encode(stato) {
             UserDefaults.standard.set(dati, forKey: "sinco-stato-v3")
@@ -768,6 +794,7 @@ struct ContentView: View {
         contoAllaRovescia = Int(intervallo)
         combinazioneSelezionata = stato.combinazioneSelezionata
         giocatori = stato.giocatori ?? []
+        segnate = Set(stato.segnate ?? [])
     }
 }
 
@@ -961,50 +988,37 @@ struct CartaView: View {
 struct MiniCartaView: View {
     let carta: Carta
     let mazzoScelto: String
-    private static let fogli: [String: UIImage?] = Dictionary(uniqueKeysWithValues: ["napoletane","piacentine","siciliane","bergamasche","bresciane","romagnole"].map { nome in
-        (nome, Bundle.main.url(forResource: nome, withExtension: "jpg").flatMap { UIImage(contentsOfFile: $0.path) })
-    })
-    private var foglio: UIImage? {
-        let nome: String
+    private static var cache: [String: UIImage] = [:]
+    private var nomeFoglio: String {
         switch mazzoScelto {
-        case "Piacentine": nome = "piacentine"
-        case "Siciliane": nome = "siciliane"
-        case "Bergamasche": nome = "bergamasche"
-        case "Bresciane": nome = "bresciane"
-        case "Romagnole": nome = "romagnole"
-        default: nome = "napoletane"
-        }
-        return Self.fogli[nome] ?? nil
-    }
-    private var rapporto: CGFloat {
-        switch mazzoScelto {
-        case "Piacentine": return 1090.0 / 2110.0
-        case "Siciliane": return 642.0 / 1022.0
-        case "Bergamasche": return 544.0 / 1058.0
-        case "Bresciane": return 181.0 / 417.0
-        case "Romagnole": return 706.0 / 1268.0
-        default: return 638.0 / 1127.0
+        case "Piacentine": return "piacentine"
+        case "Siciliane": return "siciliane"
+        case "Bergamasche": return "bergamasche"
+        case "Bresciane": return "bresciane"
+        case "Romagnole": return "romagnole"
+        default: return "napoletane"
         }
     }
-    private var riga: Int {
-        switch carta.seme { case .denari: return 0; case .coppe: return 1; case .bastoni: return 2; case .spade: return 3 }
+    private var riga: Int { switch carta.seme { case .denari: return 0; case .coppe: return 1; case .bastoni: return 2; case .spade: return 3 } }
+    private var immagine: UIImage? {
+        let chiave = "\(nomeFoglio)-\(carta.id)"
+        if let img = Self.cache[chiave] { return img }
+        guard let url = Bundle.main.url(forResource: nomeFoglio, withExtension: "jpg"),
+              let foglio = UIImage(contentsOfFile: url.path), let cg = foglio.cgImage else { return nil }
+        let w = cg.width / 10, h = cg.height / 4
+        guard let ritaglio = cg.cropping(to: CGRect(x: (carta.valore - 1) * w, y: riga * h, width: w, height: h)) else { return nil }
+        let piccola = UIImage(cgImage: ritaglio).preparingThumbnail(of: CGSize(width: 160, height: 160 * CGFloat(h) / CGFloat(w))) ?? UIImage(cgImage: ritaglio)
+        Self.cache[chiave] = piccola
+        return piccola
     }
     var body: some View {
-        GeometryReader { geo in
-            let h = geo.size.height
-            let w = min(geo.size.width, h * rapporto)
-            ZStack {
-                Color.white
-                if let foglio = foglio {
-                    Image(uiImage: foglio).resizable()
-                        .frame(width: w * 10, height: h * 4)
-                        .offset(x: -CGFloat(carta.valore - 1) * w, y: -CGFloat(riga) * h)
-                        .frame(width: w, height: h, alignment: .topLeading).clipped()
-                } else {
-                    VStack(spacing: 0) { Text(carta.sigla).bold(); Text(carta.seme.simbolo) }
-                        .foregroundColor(carta.seme.colore)
-                }
-            }.frame(width: geo.size.width, height: h)
+        ZStack {
+            Color.white
+            if let img = immagine {
+                Image(uiImage: img).resizable().scaledToFit()
+            } else {
+                VStack(spacing: 0) { Text(carta.sigla).bold(); Text(carta.seme.simbolo) }.foregroundColor(carta.seme.colore)
+            }
         }
     }
 }

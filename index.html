@@ -1,0 +1,67 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sinco - Le tue cartelle</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;background:#173f2b;color:#fff;margin:0;padding:14px}
+h1{text-align:center;color:#f9e79f;margin:6px 0 2px}.sub{text-align:center;opacity:.85;margin-bottom:14px}
+.cartella{background:#fff8e7;color:#222;border-radius:14px;padding:12px;margin:0 auto 16px;max-width:520px}
+.cartella h2{margin:0 0 8px;font-size:19px}.win{display:none;background:#b8860b;color:#fff;font-weight:700;text-align:center;border-radius:10px;padding:9px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.cella{background:#fff;border:1px solid #bbb;border-radius:8px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.cella b{font-size:19px;line-height:1}.cella.segnata{background:#cdeccd;border:3px solid #2e7d32}
+.cella.vincente{background:#ffe0b2;border:4px solid #e65100}
+.nota{font-size:12px;color:#666;margin-top:8px}
+</style></head><body>
+<h1>SINCO</h1><div class="sub" id="chi"></div><div id="app"></div>
+<script>
+const semi=[["Denari","🪙","#b8860b"],["Coppe","🏆","#b03a2e"],["Spade","⚔️","#2e5f8a"],["Bastoni","🪵","#2e7d32"]];
+const nomi={1:"Asso",8:"Fante",9:"Cavallo",10:"Re"};
+const sigla=v=>v==1?"A":v==8?"F":v==9?"C":v==10?"R":v;
+function cartella(numero){
+  let rng=BigInt(numero*2654435761+12345);
+  const prossimo=()=>{rng=(rng*6364136223846793005n+1442695040888963407n)&((1n<<64n)-1n);return rng>>33n;};
+  let resto=[];
+  for(let s=0;s<4;s++)for(let v=1;v<=10;v++)if(v!==numero)resto.push([v,s]);
+  for(let i=resto.length-1;i>=1;i--){const j=Number(prossimo()%BigInt(i+1));[resto[i],resto[j]]=[resto[j],resto[i]];}
+  let poker=[0,1,2,3].map(s=>[numero,s]);
+  return poker.concat(resto.slice(0,21));
+}
+const linee=[];for(let r=0;r<5;r++)linee.push([0,1,2,3,4].map(c=>r*5+c));
+for(let c=0;c<5;c++)linee.push([0,1,2,3,4].map(r=>r*5+c));
+linee.push([0,6,12,18,24],[4,8,12,16,20]);
+function vincite(seg){
+  const ok=c=>c.every(i=>seg.has(i));let r=[];
+  if(ok([12]))r.push(["CENTRO",[12]]);
+  if(ok([0,1,2,3]))r.push(["POKER",[0,1,2,3]]);
+  if(ok([0,4,20,24]))r.push(["ANGOLO",[0,4,20,24]]);
+  if(ok([7,11,13,17]))r.push(["ROMBO",[7,11,13,17]]);
+  linee.forEach(l=>{if(ok(l))r.push(["SINCO",l]);});
+  return r;
+}
+let dati={g:"Giocatore",m:"",c:[1]};
+try{const h=location.hash.slice(1).replace(/-/g,"+").replace(/_/g,"/");
+  dati=JSON.parse(decodeURIComponent(escape(atob(h))));}catch(e){}
+document.getElementById("chi").textContent=dati.g+(dati.m?" · Mazzo "+dati.m:"")+" · tocca una carta per spuntarla";
+const app=document.getElementById("app");
+dati.c.forEach(numero=>{
+  const carte=cartella(numero);
+  const chiave="sinco-"+dati.g+"-"+numero;
+  let seg=new Set(JSON.parse(localStorage.getItem(chiave)||"[]"));
+  const box=document.createElement("div");box.className="cartella";
+  box.innerHTML=`<h2>${dati.g} · Cartella ${numero}</h2><div class="win"></div><div class="grid"></div><div class="nota">Tocca una carta per spuntarla, toccala di nuovo per togliere la spunta. Bordo arancio = combinazione vincente.</div>`;
+  const grid=box.querySelector(".grid"),win=box.querySelector(".win");
+  carte.forEach((carta,i)=>{
+    const d=document.createElement("div");d.className="cella";d.style.color=semi[carta[1]][2];
+    d.innerHTML=`<b>${sigla(carta[0])}</b><span>${semi[carta[1]][1]}</span>`;
+    d.title=(nomi[carta[0]]||carta[0])+" di "+semi[carta[1]][0];
+    d.onclick=()=>{seg.has(i)?seg.delete(i):seg.add(i);localStorage.setItem(chiave,JSON.stringify([...seg]));aggiorna();};
+    grid.appendChild(d);
+  });
+  function aggiorna(){
+    const v=vincite(seg),vincenti=new Set(v.flatMap(x=>x[1]));
+    [...grid.children].forEach((d,i)=>{d.classList.toggle("segnata",seg.has(i));d.classList.toggle("vincente",vincenti.has(i));});
+    win.style.display=v.length?"block":"none";
+    win.textContent=v.length?"🏆 "+[...new Set(v.map(x=>x[0]))].join(" · "):"";
+  }
+  aggiorna();app.appendChild(box);
+});
+</script></body></html>
